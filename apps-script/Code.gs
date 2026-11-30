@@ -54,7 +54,7 @@ function doPost(e) {
     return json_({ error: 'bad request' });
   }
   if (b.key !== KEY) return json_({ error: 'forbidden' });
-  if (b.action) return json_(dealerAction_(b)); // ระบบเช็กสต๊อกร้านตัวแทน
+  if (b.action) return json_(dealerAction_(b)); // ลงทะเบียนร้านตัวแทน
 
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
@@ -83,16 +83,10 @@ function safe_(v) {
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
-/* ---------------- เช็กสต๊อกร้านตัวแทน ---------------- */
+/* ---------------- ร้านตัวแทน: ลงทะเบียนบัญชี LINE ---------------- */
 
 const DEALER_TAB = 'ตัวแทน';
-const DEALER_STOCK_TAB = 'สต๊อกตัวแทน'; // หัวคอลัมน์: คลัง, ชื่อสินค้า, serial1
-const DEALER_RESULT_TAB = 'ผลเช็คสต๊อก';
 const DEALER_HEADERS = ['userId', 'ชื่อ LINE', 'คลัง', 'อนุมัติ', 'เวลาขอ'];
-// สองคอลัมน์ท้ายให้พนักงานกรอกเอง ไม่แก้ช่อง "ผล" ที่เป็นสิ่งที่ร้านแจ้ง
-const RESULT_HEADERS = ['เวลา', 'รหัสการส่ง', 'ร้าน', 'ผู้ส่ง', 'สินค้า', 'IMEI/Serial', 'ผล',
-  'ผลตรวจจริง', 'หมายเหตุ'];
-const MAX_MISSES = 60; // กรอกเลขไม่ตรงเกินนี้ใน 6 ชั่วโมง = พักการใช้งาน (กันการสุ่มเลข)
 
 // ทุกคำตอบมี dealer: true เพื่อให้บอทแยกจากสคริปต์รุ่นเก่า
 function dealerAction_(b) {
@@ -111,56 +105,7 @@ function dealerRoute_(b) {
   const userId = trim_(b.userId);
   if (!userId) return { error: 'bad request' };
   if (b.action === 'dealer_register') return dealerRegister_(userId, b.displayName);
-
-  // สิทธิ์ตรวจจากชีททุกครั้ง · ร้านมาจากชีทเท่านั้น ไม่รับจากผู้ใช้
-  const me = dealerFind_(userId);
-  if (b.action === 'dealer_info') return dealerStatus_(me);
-  if (!me || !me.approved) return { error: 'not approved' };
-
-  const stock = dealerStock_(me.warehouse);
-  if (stock.error) return stock;
-  // ส่งรุ่นกับเลขส่วนหน้า ไม่ส่ง 6 ตัวท้าย ร้านต้องดูจากเครื่องแล้วกรอกเอง
-  if (b.action === 'dealer_stock') {
-    return {
-      warehouse: me.warehouse,
-      total: stock.items.length,
-      version: stockVersion_(stock.items),
-      items: stock.items.map(function (i) {
-        return { id: i.id, name: i.name, head: i.code.slice(0, -6) };
-      }),
-    };
-  }
-  if (b.action === 'dealer_check') return dealerCheck_(userId, b.code, stock.items);
-  if (b.action === 'dealer_submit') return dealerSubmit_(b, me, stock.items);
   return { error: 'bad request' };
-}
-
-// เปลี่ยนเมื่อรายการเครื่องของร้านเปลี่ยน
-function stockVersion_(items) {
-  return deviceId_(items.map(function (i) { return i.id; }).sort().join(','));
-}
-
-// เทียบเลขที่กรอก: เลขเต็ม หรือเลขท้ายอย่างน้อย 6 ตัว · บาร์โค้ด Apple มี S นำหน้า
-function dealerCheck_(userId, value, items) {
-  const cache = CacheService.getScriptCache();
-  const key = 'miss:' + userId;
-  const misses = Number(cache.get(key) || 0);
-  if (misses >= MAX_MISSES) return { error: 'too many' };
-
-  const code = trim_(value).replace(/[\s-]/g, '').toUpperCase().split('/')[0];
-  if (!/^[A-Z0-9]{6,20}$/.test(code)) return { match: 'invalid' };
-  const bare = function (v) { return v.length === 11 && v.charAt(0) === 'S' ? v.slice(1) : v; };
-  let matches = items.filter(function (i) { return bare(i.code) === bare(code); });
-  if (!matches.length) {
-    matches = items.filter(function (i) { return i.code.slice(-code.length) === code; });
-  }
-  if (matches.length > 1) return { match: 'many' };
-  if (!matches.length) {
-    cache.put(key, String(misses + 1), 21600);
-    return { match: 'none' };
-  }
-  const found = matches[0];
-  return { match: 'one', item: { id: found.id, name: found.name, tail: found.code.slice(-6) } };
 }
 
 function sheetWithHeaders_(name, headers) {
@@ -173,126 +118,40 @@ function sheetWithHeaders_(name, headers) {
   return sheet;
 }
 
-function dealerFind_(userId) {
+// ทุกบัญชีในแท็บ "ตัวแทน" · อนุมัติแล้ว = ช่องอนุมัติเป็น "ใช่" และมีชื่อคลัง
+function dealerAccounts_() {
   const sheet = SpreadsheetApp.getActive().getSheetByName(DEALER_TAB);
-  if (!sheet) return null;
+  if (!sheet) return [];
   const grid = sheet.getDataRange().getDisplayValues();
   const head = grid[0].map(trim_);
   const u = head.indexOf('userId');
+  const n = head.indexOf('ชื่อ LINE');
   const w = head.indexOf('คลัง');
   const a = head.indexOf('อนุมัติ');
-  if (u < 0 || w < 0 || a < 0) return null;
+  if (u < 0 || w < 0 || a < 0) return [];
+  const out = [];
+  const seen = {};
   for (let r = 1; r < grid.length; r++) {
-    if (trim_(grid[r][u]) !== userId) continue;
+    const userId = trim_(grid[r][u]);
+    if (!userId || seen[userId]) continue;
+    seen[userId] = true;
     const warehouse = trim_(grid[r][w]);
-    return { warehouse: warehouse, approved: trim_(grid[r][a]) === 'ใช่' && !!warehouse,
-      name: trim_(grid[r][head.indexOf('ชื่อ LINE')]) };
+    out.push({ userId: userId, name: n < 0 ? '' : trim_(grid[r][n]), warehouse: warehouse,
+      approved: trim_(grid[r][a]) === 'ใช่' && !!warehouse });
   }
-  return null;
-}
-
-function dealerStatus_(me) {
-  if (!me) return { status: 'none' };
-  return me.approved ? { status: 'approved', warehouse: me.warehouse } : { status: 'pending' };
+  return out;
 }
 
 function dealerRegister_(userId, displayName) {
-  const me = dealerFind_(userId);
-  if (me) return dealerStatus_(me);
+  const me = dealerAccounts_().filter(function (d) { return d.userId === userId; })[0];
+  if (me) {
+    return me.approved ? { status: 'approved', warehouse: me.warehouse } : { status: 'pending' };
+  }
   const sheet = sheetWithHeaders_(DEALER_TAB, DEALER_HEADERS);
   sheet.appendRow([safe_(userId), safe_(displayName), '', '', new Date()]);
   sheet.getRange(2, 4, 1000, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(['ใช่', 'ไม่'], true).build());
   return { status: 'new' };
-}
-
-// อ่านสต๊อกของร้านเดียว · รับได้ทั้งข้อมูลดิบ และตาราง Pivot ที่เว้นช่องคลัง/ชื่อสินค้าที่ซ้ำ
-function dealerStock_(warehouse) {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(DEALER_STOCK_TAB);
-  if (!sheet) return { error: 'no stock tab' };
-  const grid = sheet.getDataRange().getDisplayValues();
-  let top = -1;
-  let head = [];
-  for (let r = 0; r < Math.min(grid.length, 5) && top < 0; r++) {
-    head = grid[r].map(trim_);
-    if (head.indexOf('คลัง') >= 0 && head.indexOf('serial1') >= 0) top = r;
-  }
-  const w = head.indexOf('คลัง');
-  const p = head.indexOf('ชื่อสินค้า');
-  const s = head.indexOf('serial1');
-  if (top < 0 || p < 0) return { error: 'bad stock headers' };
-  const q = head.indexOf('จำนวน') >= 0 ? head.indexOf('จำนวน') : head.indexOf('ผลรวม');
-
-  const items = [];
-  const seen = {};
-  let store = '';
-  let product = '';
-  for (let r = top + 1; r < grid.length; r++) {
-    const rawStore = trim_(grid[r][w]);
-    if (/ผลรวม$|^รวมทั้งหมด/.test(rawStore)) continue; // แถวสรุปของ Pivot
-    if (rawStore && rawStore !== store) {
-      store = rawStore;
-      product = '';
-    }
-    if (trim_(grid[r][p])) product = trim_(grid[r][p]);
-    if (store !== warehouse) continue;
-    const code = trim_(grid[r][s]).replace(/[\s-]/g, '').toUpperCase();
-    if (!code || !product) continue;
-    if (q >= 0 && trim_(grid[r][q]) && !(toNum_(grid[r][q]) > 0)) continue;
-    // ชีทแสดงเลขยาวเป็น 8.6E+14 ได้ ใช้เทียบไม่ได้
-    if (!/^[A-Z0-9]{6,20}$/.test(code)) return { error: 'bad serial format', row: r + 1 };
-    if (seen[code]) continue;
-    seen[code] = true;
-    items.push({ id: deviceId_(code), name: product, code: code });
-  }
-  return { items: items };
-}
-
-// รหัสแทนเลขเครื่อง ย้อนกลับเป็นเลขเดิมไม่ได้ถ้าไม่มี KEY
-function deviceId_(code) {
-  return Utilities.computeHmacSha256Signature(code, KEY).slice(0, 8)
-    .map(function (n) { return ('0' + (n & 255).toString(16)).slice(-2); })
-    .join('');
-}
-
-// เทียบกับสต๊อกในชีท ณ ตอนส่ง แล้วบันทึกผลทีละเครื่อง
-function dealerSubmit_(b, me, items) {
-  const submission = trim_(b.submission).slice(0, 40);
-  const found = {};
-  (b.found || []).forEach(function (id) { found[id] = true; });
-  if (!submission || b.version !== stockVersion_(items)) return { error: 'stock changed' };
-
-  const matched = items.filter(function (i) { return found[i.id]; }).length;
-  const extra = (b.extra || []).slice(0, 100)
-    .map(function (v) { return trim_(v).slice(0, 40); })
-    .filter(String);
-  // บอกร้านแค่จำนวน ไม่บอกว่าเครื่องไหนยังไม่พบ (กันนำเลขไปกรอกรอบใหม่)
-  const summary = {
-    total: items.length,
-    found: matched,
-    missing: items.length - matched,
-    extra: extra.length,
-  };
-
-  const sheet = sheetWithHeaders_(DEALER_RESULT_TAB, RESULT_HEADERS);
-  const last = sheet.getLastRow();
-  if (last > 1) {
-    const ids = sheet.getRange(2, 2, last - 1, 1).getDisplayValues();
-    // กดส่งซ้ำ → ไม่บันทึกซ้ำ
-    if (ids.some(function (r) { return r[0] === submission; })) return { result: summary };
-  }
-  const when = new Date();
-  const who = safe_(me.name);
-  const rows = items.map(function (i) {
-    return [when, safe_(submission), safe_(me.warehouse), who, safe_(i.name), "'" + i.code,
-      found[i.id] ? 'เจอ' : 'ไม่เจอ'];
-  }).concat(extra.map(function (v) {
-    return [when, safe_(submission), safe_(me.warehouse), who, '', "'" + v, 'นอกรายการ'];
-  }));
-  if (rows.length) {
-    sheet.getRange(last + 1, 1, rows.length, rows[0].length).setValues(rows);
-  }
-  return { result: summary };
 }
 
 // สร้างชีท "รอติดต่อกลับ" ให้เองครั้งแรก (พร้อม dropdown สถานะ)
