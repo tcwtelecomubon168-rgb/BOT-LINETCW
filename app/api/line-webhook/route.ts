@@ -17,6 +17,16 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { isBareProduct } from "@/lib/bare-product";
 import {
+  approvedReply,
+  callDealerSheet,
+  createToken,
+  DEALER_ERROR_REPLY,
+  dealerCommand,
+  linkReply,
+  PENDING_REPLY,
+  REGISTER_REPLY,
+} from "@/lib/dealer";
+import {
   codePriceReply,
   IMEI_INVALID_REPLY,
   parseImeiText,
@@ -155,6 +165,44 @@ async function replyFromCode(token: string, userId: string, code: TypedCode) {
   pushHistory(userId, "admin", result.reply);
 }
 
+// คืน false = บัญชีนี้ไม่ได้ลงทะเบียน ให้ "เช็คสต๊อก" เข้าขั้นตอนข้อความปกติ
+async function handleDealer(
+  token: string,
+  userId: string,
+  command: "register" | "check",
+  baseUrl: string,
+): Promise<boolean> {
+  let name = "";
+  if (command === "register") {
+    name = await lineClient
+      .getProfile(userId)
+      .then((p) => p.displayName)
+      .catch(() => "");
+  }
+  const out = await callDealerSheet(command === "register" ? "dealer_register" : "dealer_info", {
+    userId,
+    displayName: name,
+  });
+  console.log(JSON.stringify({ intent: "dealer", command, status: out?.status ?? "error" }));
+  if (!out || out.error) {
+    // ลูกค้าทั่วไปอาจพิมพ์ "เช็คสต๊อก" → ติดต่อชีทไม่ได้ก็ให้ไปขั้นตอนปกติ
+    if (command === "check") return false;
+    await reply(token, userId, DEALER_ERROR_REPLY);
+    return true;
+  }
+  if (out.status === "none") return false;
+  let answer = REGISTER_REPLY;
+  if (out.status === "pending") answer = PENDING_REPLY;
+  if (out.status === "approved") {
+    answer =
+      command === "check"
+        ? linkReply(out.warehouse ?? "", `${baseUrl}/stock#${createToken(userId)}`)
+        : approvedReply(out.warehouse ?? "");
+  }
+  await reply(token, userId, answer);
+  return true;
+}
+
 async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   if (ev.type === "join") {
     const src = ev.source;
@@ -195,6 +243,10 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   }
 
   const text = ev.message.text;
+
+  // คำสั่งของร้านตัวแทน
+  const command = dealerCommand(text);
+  if (command && (await handleDealer(token, userId, command, baseUrl))) return;
 
   // เรื่องผ่อน ให้เจ้าหน้าที่ดูแล → บอทเงียบ ไม่แจ้งกลุ่ม
   if (text.includes("ผ่อน")) {
