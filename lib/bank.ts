@@ -9,6 +9,17 @@ export const FINANCE_QR_PATH = "/qr-finance.jpg";
 // ใช้เมื่อชีท FAQ ยังไม่มีแถวคำตอบสำหรับไฟแนนซ์
 export const FINANCE_QR_TEXT = "กรณีขายไฟแนนซ์ สแกน QR Code ด้านล่างได้เลยครับ";
 
+// เงินดาวน์โอนเข้าช่องทางไหน → ใช้ QR เดียวกับขายไฟแนนซ์ (ร้านกำหนด)
+export const DOWN_PAYMENT_QR_TEXT = "เงินดาวน์ สแกน QR Code ด้านล่างได้เลยค่ะ";
+
+export function asksDownPaymentAccount(text: string): boolean {
+  const t = text.toLowerCase();
+  if (!/ดาวน์(?!\s*(โหลด|โลด))/.test(t)) return false;
+  // แจ้งว่าโอนแล้ว ส่งสลิป ขอเงินคืน หรือเรื่องใช้งานแอป → ไม่ส่ง QR
+  if (/(โอน|จ่าย|ชำระ)[^\n]{0,20}แล้ว|สลิป|คืน|แอป|ไม่ได้/.test(t)) return false;
+  return /บัญชี|บช|บ\.ช|เลขบช|qr|คิวอาร์|พร้อมเพย์|สแกน|(โอน|จ่าย|ชำระ)[^\n]{0,25}(ไหน|ยังไง|อย่างไร|ช่องทาง)|ช่องทาง[^\n]{0,15}(โอน|จ่าย|ชำระ)/.test(t);
+}
+
 const KEYWORD = { cash: "ตัดสด", finance: "ไฟแนนซ์" } as const;
 
 // กรณีชัดเจน ให้โค้ดตัดสินเองโดยไม่เรียก AI · ไม่ชัด = undefined (ให้ AI ตัดสิน)

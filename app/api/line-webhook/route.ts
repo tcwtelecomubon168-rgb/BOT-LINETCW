@@ -1,5 +1,12 @@
 import { messagingApi, validateSignature, webhook } from "@line/bot-sdk";
-import { bankReply, detectPayType, FINANCE_QR_PATH, FINANCE_QR_TEXT } from "@/lib/bank";
+import {
+  asksDownPaymentAccount,
+  bankReply,
+  detectPayType,
+  DOWN_PAYMENT_QR_TEXT,
+  FINANCE_QR_PATH,
+  FINANCE_QR_TEXT,
+} from "@/lib/bank";
 import { askGemini, type GeminiResult } from "@/lib/gemini";
 import { verifyStock } from "@/lib/stock";
 import { verifyCutBranch } from "@/lib/cut-branch";
@@ -278,6 +285,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     pushHistory(userId, "admin", LOST_NOTE);
     // ตัดเลขยาว (เช่น IMEI) ก่อนส่งเข้ากลุ่มและบันทึกลงชีท
     await handoff(userId, stripLongNumbers(text), "lost_device");
+    return;
+  }
+
+  // เงินดาวน์โอนบัญชีไหน → ส่ง QR ไฟแนนซ์ (ต้องอยู่ก่อนกฎเรื่องผ่อน)
+  if (asksDownPaymentAccount(text)) {
+    console.log(JSON.stringify({ intent: "bank_account", payType: "down_payment", by: "code" }));
+    await reply(token, userId, DOWN_PAYMENT_QR_TEXT, `${baseUrl}${FINANCE_QR_PATH}`);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", DOWN_PAYMENT_QR_TEXT);
     return;
   }
 
