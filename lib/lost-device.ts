@@ -7,6 +7,8 @@ import { FINANCES } from "./installment-pay";
 const PHONES: Record<string, string[]> = {
   "SAMSUNG Vyver": ["02-820-6999"],
   "SAMSUNG KBJ": ["02-481-9444", "1258"],
+  "SG+": ["02-028-2828"],
+  "S-leasing": ["1652"],
 };
 
 const THING = "(เครื่อง|โทรศัพท์|มือถือ|ไอโฟน|iphone|ไอแพด|ipad|แท็บเล็ต|ซัมซุง|samsung)";
