@@ -363,10 +363,26 @@ function parseBranchStock_(grid, problems) {
   const q = colIndex_(head, 'ผลรวม', name, problems);
   if (b < 0 || p < 0 || q < 0) return [];
   const out = [];
+  const seen = {};
+  // วางจากตาราง Pivot: ชื่อสาขา/สินค้าที่ซ้ำจะเว้นว่าง → ใช้ค่าจากแถวบน
+  let branch = '';
+  let product = '';
   for (let r = 1; r < grid.length; r++) {
-    const branch = trim_(grid[r][b]).replace(/^RT-/, '');
-    const product = trim_(grid[r][p]);
-    if (branch && product && toNum_(grid[r][q]) > 0) out.push([branch, product]);
+    const rawBranch = trim_(grid[r][b]).replace(/^RT-/, '');
+    if (/ผลรวม$|^รวมทั้งหมด/.test(rawBranch)) { // แถวสรุปของ Pivot
+      branch = '';
+      product = '';
+      continue;
+    }
+    if (rawBranch && rawBranch !== branch) {
+      branch = rawBranch;
+      product = '';
+    }
+    if (trim_(grid[r][p])) product = trim_(grid[r][p]);
+    if (!branch || !product || !(toNum_(grid[r][q]) > 0)) continue;
+    if (seen[branch + '|' + product]) continue;
+    seen[branch + '|' + product] = true;
+    out.push([branch, product]);
   }
   return out;
 }
