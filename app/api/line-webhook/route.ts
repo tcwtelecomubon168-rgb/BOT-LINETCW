@@ -16,6 +16,11 @@ import { getBotData } from "@/lib/data";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
+import {
+  asksIphoneInstallment,
+  IPHONE_TABLE_NOTE,
+  IPHONE_TABLE_PATH,
+} from "@/lib/installment";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
 import {
@@ -64,9 +69,10 @@ function shouldNotify(key: string, windowMs: number): boolean {
 }
 
 async function reply(replyToken: string, userId: string, text: string, imageUrl?: string) {
-  const messages: Parameters<typeof lineClient.replyMessage>[0]["messages"] = [
-    { type: "text", text },
-  ];
+  // text ว่าง = ส่งรูปอย่างเดียว
+  const messages: Parameters<typeof lineClient.replyMessage>[0]["messages"] = text
+    ? [{ type: "text", text }]
+    : [];
   if (imageUrl) {
     messages.push({ type: "image", originalContentUrl: imageUrl, previewImageUrl: imageUrl });
   }
@@ -253,7 +259,16 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     return;
   }
 
-  // เรื่องผ่อน ให้เจ้าหน้าที่ดูแล → บอทเงียบ ไม่แจ้งกลุ่ม
+  // ขอราคาผ่อน iPhone → ส่งภาพตาราง
+  if (asksIphoneInstallment(text)) {
+    console.log(JSON.stringify({ intent: "price_list", topic: "iphone_installment", by: "code" }));
+    await reply(token, userId, "", `${baseUrl}${IPHONE_TABLE_PATH}`);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", IPHONE_TABLE_NOTE);
+    return;
+  }
+
+  // เรื่องผ่อนอื่น ๆ ให้เจ้าหน้าที่ดูแล → บอทเงียบ ไม่แจ้งกลุ่ม
   if (text.includes("ผ่อน")) {
     console.log(JSON.stringify({ intent: "other", topic: "installment", by: "code" }));
     pushHistory(userId, "user", text);
