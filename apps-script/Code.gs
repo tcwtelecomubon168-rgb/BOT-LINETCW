@@ -24,6 +24,7 @@ const REASON = {
   out_of_stock: 'สินค้าไม่มีในสต๊อก',
   special_order: 'สั่งสินค้ารุ่นพิเศษ',
   app_issue: 'ปัญหาการใช้งานแอป',
+  lost_device: 'ลูกค้าแจ้งเครื่องหาย',
   installment: 'ถามเรื่องผ่อน',
   not_in_faq: 'ไม่มีข้อมูลใน FAQ',
   not_in_sheet: 'ไม่มีข้อมูลสินค้าในชีท',

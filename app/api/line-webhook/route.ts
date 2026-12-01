@@ -18,6 +18,8 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
+import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
+import { stripLongNumbers } from "@/lib/imei";
 import {
   asksIphoneInstallment,
   IPHONE_TABLE_NOTE,
@@ -265,6 +267,17 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // ร้านตัวแทนลงทะเบียน
   if (isRegisterCommand(text)) {
     await replyRegister(token, userId);
+    return;
+  }
+
+  // แจ้งเครื่องหาย → ขั้นตอนเร่งด่วน + แจ้งเจ้าหน้าที่ (ต้องอยู่ก่อนกฎเรื่องผ่อน)
+  if (isLostDevice(text)) {
+    console.log(JSON.stringify({ intent: "lost_device", by: "code" }));
+    await reply(token, userId, "", undefined, lostDeviceCard(text));
+    pushHistory(userId, "user", stripLongNumbers(text));
+    pushHistory(userId, "admin", LOST_NOTE);
+    // ตัดเลขยาว (เช่น IMEI) ก่อนส่งเข้ากลุ่มและบันทึกลงชีท
+    await handoff(userId, stripLongNumbers(text), "lost_device");
     return;
   }
 

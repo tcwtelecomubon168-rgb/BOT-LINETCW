@@ -9,6 +9,7 @@ export type HandoffReason =
   | "out_of_stock"
   | "special_order"
   | "app_issue"
+  | "lost_device"
   | "not_in_faq"
   | "sheet_error"
   | "gemini_error"
@@ -22,6 +23,7 @@ const REASON_TH: Record<HandoffReason, string> = {
   out_of_stock: "สินค้าไม่มีในสต๊อก",
   special_order: "สั่งสินค้ารุ่นพิเศษ",
   app_issue: "ปัญหาการใช้งานแอป",
+  lost_device: "ลูกค้าแจ้งเครื่องหาย",
   not_in_faq: "ไม่มีข้อมูลใน FAQ",
   sheet_error: "ดึงชีทไม่ได้",
   gemini_error: "AI ขัดข้อง/เกินเวลา",
@@ -45,6 +47,7 @@ const GROUP_TITLES: Partial<Record<HandoffReason, string>> = {
   not_in_sheet: "🔔 ไม่มีข้อมูลสินค้า/ราคาในชีท",
   special_order: "⭐ ต้องการสั่งสินค้ารุ่นพิเศษ",
   app_issue: "📱 ปัญหาการใช้งานแอป",
+  lost_device: "🚨 ลูกค้าแจ้งเครื่องหาย",
 };
 
 const TIMEOUT_MS = 5000;
