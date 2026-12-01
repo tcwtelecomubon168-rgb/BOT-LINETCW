@@ -6,7 +6,6 @@ import { CUT, ZONE_ASK_REPLY, ZONE_BRANCHES, zoneAnswer, chosenZone } from "./ka
 
 type Row = [string, string]; // [สาขา, ชื่อสินค้า]
 
-const MAX_LIST = 5;
 const ONLY_ONE_ASK = "คุณลูกค้าต้องการตัดจากสาขานี้ไหมคะ";
 export const SPEC_ASK_REPLY = "รบกวนคุณลูกค้าแจ้งรุ่น ความจุ และสีที่ต้องการตัดอีกครั้งนะคะ";
 
@@ -63,16 +62,14 @@ function namedByCustomer(text: string, history: HistoryItem[], branches: string[
   return [];
 }
 
-function list(branches: string[]) {
-  const shown = branches.slice(0, MAX_LIST).join(", ");
-  return branches.length > MAX_LIST ? `${shown} และสาขาอื่นอีก` : shown;
-}
+// ตัดของสาขาต้องแจ้งครบทุกสาขาที่มีของ · บรรทัดละสาขา
+const list = (branches: string[]) => branches.map((b) => `- ${b}`).join("\n");
 
 // ลูกค้าตอบรับหลังบอทเสนอสาขาเดียว (AI อาจมองว่าเป็นแค่การตอบรับแล้วเงียบ จึงตรวจเอง)
 function acceptedOffer(text: string, history: HistoryItem[], rows: Row[]) {
   const lastAdmin = [...history].reverse().find((h) => h.role === "admin")?.text ?? "";
   if (!lastAdmin.includes(ONLY_ONE_ASK) || /ไม่/.test(text)) return undefined;
-  if (!/^s*(ใช่|ได้|เอา|ตกลง|โอเค|ok)/i.test(text)) return undefined;
+  if (!/^\s*(ใช่|ได้|เอา|ตกลง|โอเค|ok)/i.test(text)) return undefined;
   const found = rows.find(
     ([branch, product]) =>
       lastAdmin.startsWith(`${product} จากสาขา`) &&
@@ -121,13 +118,13 @@ export function verifyCutBranch(
 
   const named = namedByCustomer(text, history, allBranches);
   if (!named.length) {
-    return { ...base, reply: `${product} มีที่สาขา ${list(have)} ค่ะ\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
+    return { ...base, reply: `${product} มีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
   }
   const match = named.filter((b) => have.includes(b));
   if (!match.length) {
     return {
       ...base,
-      reply: `สาขา ${list(named)} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา ${list(have)} คุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
+      reply: `สาขา ${named.join(", ")} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
       inStock: false,
       branch: named[0],
     };
@@ -139,5 +136,5 @@ export function verifyCutBranch(
       reply: `${product} จากสาขาที่คุณลูกค้าแจ้ง มีเฉพาะสาขา ${match[0]} ค่ะ\n${ONLY_ONE_ASK}`,
     };
   }
-  return { ...base, reply: `${product} มีที่สาขา ${list(match)} ค่ะ\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
+  return { ...base, reply: `${product} มีที่สาขา\n${list(match)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
 }

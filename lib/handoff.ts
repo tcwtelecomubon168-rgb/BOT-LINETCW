@@ -1,3 +1,4 @@
+import { getBotData } from "./data";
 import { lineClient } from "./line";
 import { TZ } from "./constants";
 
@@ -74,6 +75,12 @@ function now(): string {
   return `${g("day")}/${g("month")}/${g("year")} ${g("hour")}:${g("minute")}`;
 }
 
+// ชื่อร้านจากแท็บ "ตัวแทน" (ตัดคำนำหน้า "RT-" แบบเดียวกับสต๊อกสาขา) · ไม่ได้ลงทะเบียน = undefined
+export const shopName = (
+  dealers: [string, string][] | undefined,
+  userId: string,
+): string | undefined => dealers?.find(([id]) => id === userId)?.[1].replace(/^RT-/, "") || undefined;
+
 export async function notifyStaff(input: HandoffInput): Promise<void> {
   const { userId, question, reason, branch, product } = input;
   let displayName = "ไม่ทราบชื่อ";
@@ -94,9 +101,14 @@ export async function notifyStaff(input: HandoffInput): Promise<void> {
     request = `${question} (${product})`;
   }
 
+  // ร้านที่ลงทะเบียนแล้ว ใช้ชื่อร้าน และคงชื่อ LINE ไว้สำหรับหาแชท
+  const shop = shopName((await getBotData())?.dealers, userId);
+  const sheetName = shop ? `${shop} (${displayName})` : displayName;
+
   const text = [
     title,
-    `ชื่อ: ${displayName}`,
+    `ชื่อ: ${shop ?? displayName}`,
+    ...(shop ? [`ชื่อ LINE: ${displayName}`] : []),
     `ลูกค้า: ${request}`,
     `สาขา: ${branch ?? "-"}`,
     `เวลา: ${time}`,
@@ -126,7 +138,7 @@ export async function notifyStaff(input: HandoffInput): Promise<void> {
           redirect: "follow",
           body: JSON.stringify({
             key: process.env.APPS_SCRIPT_KEY,
-            displayName,
+            displayName: sheetName,
             userId,
             question,
             reason,

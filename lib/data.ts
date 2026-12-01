@@ -8,6 +8,7 @@ export type BotData = {
   skus?: [string, string][]; // [SKU, ชื่อสินค้า] จากแท็บ "รหัสสินค้า" (ไม่บังคับ)
   tacs?: [string, string][]; // [IMEI 8 หลักแรก, ชื่อสินค้า] จากแท็บ "รหัส IMEI" (ไม่บังคับ)
   serials?: [string, string][]; // [Serial สินค้า Apple, ชื่อสินค้า] จากแท็บเดียวกัน
+  dealers?: [string, string][]; // [userId, ชื่อร้าน] เฉพาะที่อนุมัติแล้ว (แท็บ "ตัวแทน")
   problems: string[];
 };
 

@@ -129,7 +129,7 @@ function dealerAccounts_() {
   const n = head.indexOf('ชื่อ LINE');
   const w = head.indexOf('คลัง');
   const a = head.indexOf('อนุมัติ');
-  if (u < 0 || w < 0 || a < 0) return [];
+  if (u < 0 || w < 0) return []; // คอลัมน์อื่นไม่บังคับ
   const out = [];
   const seen = {};
   for (let r = 1; r < grid.length; r++) {
@@ -137,8 +137,9 @@ function dealerAccounts_() {
     if (!userId || seen[userId]) continue;
     seen[userId] = true;
     const warehouse = trim_(grid[r][w]);
+    const answer = a < 0 ? '' : trim_(grid[r][a]);
     out.push({ userId: userId, name: n < 0 ? '' : trim_(grid[r][n]), warehouse: warehouse,
-      approved: trim_(grid[r][a]) === 'ใช่' && !!warehouse });
+      approved: answer === 'ใช่' && !!warehouse, rejected: answer === 'ไม่' });
   }
   return out;
 }
@@ -149,9 +150,15 @@ function dealerRegister_(userId, displayName) {
     return me.approved ? { status: 'approved', warehouse: me.warehouse } : { status: 'pending' };
   }
   const sheet = sheetWithHeaders_(DEALER_TAB, DEALER_HEADERS);
-  sheet.appendRow([safe_(userId), safe_(displayName), '', '', new Date()]);
-  sheet.getRange(2, 4, 1000, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(['ใช่', 'ไม่'], true).build());
+  // เขียนตามชื่อหัวคอลัมน์ (เจ้าหน้าที่อาจสร้างตารางเอง มีบางคอลัมน์หรือสลับลำดับ)
+  const head = sheet.getDataRange().getDisplayValues()[0].map(trim_);
+  const values = { userId: safe_(userId), 'ชื่อ LINE': safe_(displayName), 'เวลาขอ': new Date() };
+  sheet.appendRow(head.map(function (h) { return values[h] || ''; }));
+  const approval = head.indexOf('อนุมัติ');
+  if (approval >= 0) {
+    sheet.getRange(2, approval + 1, 1000, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(['ใช่', 'ไม่'], true).build());
+  }
   return { status: 'new' };
 }
 
@@ -186,6 +193,11 @@ function buildData_() {
     skus: parseSkus_(problems),
     tacs: codes.tacs,
     serials: codes.serials,
+    // [userId, ชื่อร้าน] ใช้แสดงชื่อร้านในข้อความแจ้งเจ้าหน้าที่
+    // มี userId กับคลังก็พอ · ใส่ "ไม่" ในช่องอนุมัติ (ถ้ามีคอลัมน์นี้) = ไม่ใช้แถวนั้น
+    dealers: dealerAccounts_()
+      .filter(function (d) { return d.warehouse && !d.rejected; })
+      .map(function (d) { return [d.userId, d.warehouse]; }),
     problems: problems,
   };
 }
