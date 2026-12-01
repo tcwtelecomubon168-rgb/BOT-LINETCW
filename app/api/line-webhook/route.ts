@@ -259,7 +259,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     return;
   }
 
-  // ขอราคาผ่อน iPhone → ส่งภาพตาราง
+  // ขอราคาผ่อน/ไฟแนนซ์ iPhone → ส่งภาพตาราง
   if (asksIphoneInstallment(text)) {
     console.log(JSON.stringify({ intent: "price_list", topic: "iphone_installment", by: "code" }));
     await reply(token, userId, "", `${baseUrl}${IPHONE_TABLE_PATH}`);
