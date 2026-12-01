@@ -3,7 +3,7 @@
 import type { messagingApi } from "@line/bot-sdk";
 import { FINANCES } from "./installment-pay";
 
-// เบอร์แจ้งของแต่ละเจ้า (ร้านแจ้งมา) · ไม่มีเบอร์ = ให้เจ้าหน้าที่ติดต่อกลับ
+// เบอร์แจ้งของแต่ละเจ้า (ร้านแจ้งมา) · ไม่มีเบอร์ = ให้ติดต่อไฟแนนซ์โดยตรง
 const PHONES: Record<string, string[]> = {
   "SAMSUNG Vyver": ["02-820-6999"],
   "SAMSUNG KBJ": ["02-481-9444", "1258"],
@@ -28,7 +28,6 @@ const STEPS: [string, string][] = [
   ["3. แจ้งความ", "ที่สถานีตำรวจ ขอใบแจ้งความหรือบันทึกประจำวันว่าโทรศัพท์หาย"],
   ["4. ติดต่อไฟแนนซ์ที่ผ่อน", "แจ้งเครื่องหาย และสอบถามเรื่องการล็อกเครื่องกับค่างวดที่เหลือ\nผ่อน Samsung Finance+ : โทร 1282 กด 5"],
 ];
-const FOLLOW_UP = "แอดมินส่งเรื่องให้เจ้าหน้าที่ติดต่อกลับนะคะ 🙏";
 const RED = "#B3261E";
 
 const textLine = (value: string, extra: Partial<messagingApi.FlexText> = {}): messagingApi.FlexText => ({
@@ -56,7 +55,7 @@ const callButtons = (name: string): messagingApi.FlexButton[] =>
 const contactText = (name: string) =>
   PHONES[name]
     ? `แจ้งเครื่องหายกับ ${name}\nโทร ${PHONES[name].join(" หรือ ")}`
-    : `${name}: รบกวนติดต่อไฟแนนซ์ที่ผ่อน และรอเจ้าหน้าที่ติดต่อกลับนะคะ`;
+    : `รบกวนคุณลูกค้าติดต่อ ${name} โดยตรง เพื่อแจ้งเครื่องหายค่ะ`;
 
 function bubble(
   altText: string,
@@ -94,7 +93,7 @@ export function lostDeviceCard(text: string): messagingApi.FlexMessage {
     return bubble(
       `แจ้งเครื่องหาย ${company}`,
       `แจ้งเครื่องหาย ${company}`,
-      [textLine(contactText(company), { size: "md" }), textLine(FOLLOW_UP)],
+      [textLine(contactText(company), { size: "md" })],
       callButtons(company),
     );
   }
@@ -104,8 +103,7 @@ export function lostDeviceCard(text: string): messagingApi.FlexMessage {
     ...STEPS.flatMap(([head, detail]) => [textLine(head, { weight: "bold" }), textLine(detail)]),
   ];
   if (company) body.push({ type: "separator" }, textLine(contactText(company), { weight: "bold" }));
-  else body.push({ type: "separator" }, textLine("เลือกไฟแนนซ์ที่ผ่อน เพื่อดูเบอร์ติดต่อ"));
-  body.push(textLine(FOLLOW_UP));
+  else body.push({ type: "separator" }, textLine("เลือกไฟแนนซ์ที่ผ่อน เพื่อดูช่องทางติดต่อ"));
 
   const footer = company
     ? callButtons(company)
