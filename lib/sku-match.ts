@@ -22,7 +22,7 @@ const CAPACITY =
   /ram\s*\d+(?:\s*\+\s*\d+)?\s*rom\s*\d+\s*(?:gb|tb|g(?![a-z]))?|(\d+)\s*(?:gb|g)?\s*[+/]\s*(\d+)\s*(?:gb|tb|g(?![a-z]))?|\d+\s*(?:gb|tb)(?:\s+\d+\s*gb)?/gi;
 
 // ชื่อสินค้าถึงแค่ความจุ (ส่วนหลังความจุคือสี)
-function beforeColor(name: string): string | undefined {
+export function beforeColor(name: string): string | undefined {
   for (const m of Array.from(name.matchAll(CAPACITY))) {
     // "A11+ 5G" หน้าตาเหมือนคู่ความจุ แต่ไม่มีเลขความจุจริง (32 ขึ้นไป หรือหน่วย TB)
     if (m[1] && Math.max(Number(m[1]), Number(m[2])) < 32 && !/tb/i.test(m[0])) continue;

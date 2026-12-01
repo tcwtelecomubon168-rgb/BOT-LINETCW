@@ -2,6 +2,7 @@
 import type { BotData } from "./data";
 
 export interface BoxLabel {
+  source?: "box" | "screen"; // screen = หน้ารายละเอียดสินค้าในแอป/เว็บ
   brand?: string;
   model?: string;
   model_code?: string;

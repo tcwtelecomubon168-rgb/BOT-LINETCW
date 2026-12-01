@@ -10,11 +10,13 @@ import { asksPriceList } from "@/lib/price-list";
 import { asksCashPriceWithoutModel, CASH_PRICE_ASK_REPLY } from "@/lib/cash-price";
 import { notifyStaff, type HandoffReason } from "@/lib/handoff";
 import { lineClient } from "@/lib/line";
-import { buildContext } from "@/lib/context";
+import { buildContext, detectArea } from "@/lib/context";
+import { addStockLocation, stockAnswer } from "@/lib/stock-location";
 import { getBotData } from "@/lib/data";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
+import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
 import {
   approvedReply,
@@ -135,6 +137,33 @@ ${note}`
   // ใส่ชื่อรุ่นในประวัติ เพื่อให้คำถามต่อเนื่องรู้ว่าคุยรุ่นไหน
   pushHistory(userId, "user", row ? `ตัดสด ${row[1]}` : text);
   pushHistory(userId, "admin", answer);
+}
+
+// ส่งรูปแล้วถาม "มีสีอะไร / มีของไหม" → อ่านรุ่นกับความจุ แล้วตรวจสต๊อกจากชีท
+async function replyStockFromImage(token: string, userId: string, text: string, images: string[]) {
+  const data = await getBotData();
+  if (!data) {
+    await handoff(userId, text, "sheet_error");
+    return;
+  }
+  const label = await readBoxLabel(images);
+  const result = imageStockReply(data, label, text);
+  console.log(
+    JSON.stringify({
+      intent: "stock_from_image",
+      images: images.length,
+      label,
+      product: result.product,
+      inStock: result.inStock,
+    }),
+  );
+  await reply(token, userId, result.reply);
+  // ใส่ชื่อรุ่นในประวัติ เพื่อให้คำถามต่อเนื่องรู้ว่าคุยรุ่นไหน
+  pushHistory(userId, "user", result.product ? `${result.product} ${text}` : text);
+  pushHistory(userId, "admin", result.reply);
+  if (result.inStock === false) {
+    await handoff(userId, text, "out_of_stock", undefined, result.product);
+  }
 }
 
 async function replyFromCode(token: string, userId: string, code: TypedCode) {
@@ -300,6 +329,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     console.log("price_from_image: no recent image");
   }
 
+  // ส่งรูปแล้วถามสีหรือถามว่ามีของไหม
+  if (imagePriceEnabled(userId) && isImageStockAsk(text)) {
+    const images = takeImages(userId);
+    if (images.length) {
+      await replyStockFromImage(token, userId, text, images);
+      return;
+    }
+  }
+
   if (asksCashPriceWithoutModel(text, getHistory(userId))) {
     console.log(JSON.stringify({ intent: "product_ask", topic: "cash_price", by: "code" }));
     await reply(token, userId, CASH_PRICE_ASK_REPLY);
@@ -328,8 +366,14 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   const payType = detectPayType(text, history);
   // ถามราคาที่ระบุรุ่นชัด → โค้ดตอบจากชีทเอง ไม่ผ่าน AI
   const priced = payType ? undefined : priceAnswer(data.price, text, history);
+  // ถามว่ามีของไหมโดยระบุรุ่นชัด → โค้ดตอบสีและสต๊อกที่มีของ
+  const stocked =
+    priced || payType ? undefined : stockAnswer(data, text, detectArea(text, history));
   let r: GeminiResult;
-  if (priced) {
+  if (stocked) {
+    console.log(JSON.stringify({ intent: "stock", by: "code" }));
+    r = { intent: "stock", reply: stocked.reply, inStock: true, product: stocked.product };
+  } else if (priced) {
     console.log(JSON.stringify({ intent: "price", by: "code" }));
     r = { intent: "price", reply: priced };
   } else if (payType) {
@@ -356,6 +400,8 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     r = verifyCutBranch(r, text, history, data.branchStock);
     // ตัวเลขราคาต้องตรงกับชีท
     r = verifyPrice(r, data.price);
+    // มีของ → แจ้งสีและสต๊อกที่มีของจากชีท
+    r = addStockLocation(r, data, context.area, text);
   }
 
   // reply ว่าง (intent other หรือ error) → ไม่ส่งอะไร
