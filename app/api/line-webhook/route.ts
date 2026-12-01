@@ -1,4 +1,4 @@
-import { validateSignature, webhook } from "@line/bot-sdk";
+import { messagingApi, validateSignature, webhook } from "@line/bot-sdk";
 import { bankReply, detectPayType, FINANCE_QR_PATH, FINANCE_QR_TEXT } from "@/lib/bank";
 import { askGemini, type GeminiResult } from "@/lib/gemini";
 import { verifyStock } from "@/lib/stock";
@@ -16,6 +16,8 @@ import { getBotData } from "@/lib/data";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
+import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
+import { payCard } from "@/lib/installment-card";
 import {
   asksIphoneInstallment,
   IPHONE_TABLE_NOTE,
@@ -68,14 +70,21 @@ function shouldNotify(key: string, windowMs: number): boolean {
   return true;
 }
 
-async function reply(replyToken: string, userId: string, text: string, imageUrl?: string) {
-  // text ว่าง = ส่งรูปอย่างเดียว
+async function reply(
+  replyToken: string,
+  userId: string,
+  text: string,
+  imageUrl?: string,
+  card?: messagingApi.FlexMessage,
+) {
+  // text ว่าง = ส่งรูปหรือการ์ดอย่างเดียว
   const messages: Parameters<typeof lineClient.replyMessage>[0]["messages"] = text
     ? [{ type: "text", text }]
     : [];
   if (imageUrl) {
     messages.push({ type: "image", originalContentUrl: imageUrl, previewImageUrl: imageUrl });
   }
+  if (card) messages.push(card);
   try {
     await lineClient.replyMessage({ replyToken, messages });
   } catch (e) {
@@ -256,6 +265,19 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // ร้านตัวแทนลงทะเบียน
   if (isRegisterCommand(text)) {
     await replyRegister(token, userId);
+    return;
+  }
+
+  // ต้องการชำระค่างวด → ถามไฟแนนซ์ แล้วส่งวิธีชำระ (ต้องอยู่ก่อนกฎ "ผ่อน บอทเงียบ")
+  const payAnswer = installmentPayReply(text, getHistory(userId));
+  if (payAnswer) {
+    console.log(
+      JSON.stringify({ intent: "installment_pay", menu: payAnswer === PAY_MENU_REPLY, by: "code" }),
+    );
+    const card = payCard(payAnswer);
+    await reply(token, userId, card ? "" : payAnswer, undefined, card);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", payAnswer);
     return;
   }
 
