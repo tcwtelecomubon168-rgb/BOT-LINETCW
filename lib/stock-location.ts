@@ -229,6 +229,7 @@ export function stockAnswer(
     .replace(/รอม/g, " rom ")
     .replace(new RegExp(THAI_COLOR.source, "g"), " ")
     .replace(FILLER, " ")
+    .replace(/สี(?!\s*[ก-๙])|สี(?=\s*$)/g, " ") // "มีสี Deep Blue" → เหลือชื่อสีอังกฤษ
     .replace(/[?!.,:]+(?!\d)/g, " ")
     .replace(/\s+/g, " ")
     .trim();
