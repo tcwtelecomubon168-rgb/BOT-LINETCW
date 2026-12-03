@@ -44,7 +44,93 @@ function json_(obj) {
 
 function doGet(e) {
   if (!e || !e.parameter || e.parameter.key !== KEY) return json_({ error: 'forbidden' });
-  return json_(buildData_());
+  // ส่งชุดที่เตรียมไว้ (เร็ว) · ไม่มี หรือขอ &fresh=1 จึงอ่านชีทใหม่
+  const ready = e.parameter.fresh ? null : readCache_();
+  return ContentService.createTextOutput(ready || rebuild_())
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------------- เตรียมข้อมูลไว้ล่วงหน้า ---------------- */
+// ติดตั้งครั้งเดียว: เลือกฟังก์ชัน setupRefresh ด้านบนของ editor แล้วกด Run
+// ทุก 5 นาที: ถ้ามีคนแก้ชีท หรือข้อมูลเก่าเกิน 60 นาที → อ่านชีทใหม่เก็บไว้
+// อยากให้มีผลทันที: เลือกฟังก์ชัน rebuild แล้วกด Run
+
+const CACHE_SECONDS = 21600; // สูงสุดที่ CacheService ให้ (6 ชม.)
+const CHUNK = 30000; // ตัวอักษรต่อก้อน (ไทย 3 ไบต์ ต้องไม่เกิน 100KB)
+const FORCE_MS = 60 * 60 * 1000;
+
+function rebuild() {
+  rebuild_();
+}
+
+function rebuild_() {
+  const props = PropertiesService.getScriptProperties();
+  props.deleteProperty('dirty'); // ลบก่อนอ่าน: ถ้ามีคนแก้ระหว่างอ่าน รอบหน้าจะอ่านอีก
+  const text = JSON.stringify(buildData_());
+  try {
+    writeCache_(text);
+  } catch (err) {
+    console.error('cache write failed: ' + err);
+  }
+  return text;
+}
+
+function writeCache_(text) {
+  const id = String(Date.now());
+  const parts = {};
+  let n = 0;
+  for (let i = 0; i < text.length; i += CHUNK) parts[id + ':' + n++] = text.slice(i, i + CHUNK);
+  const cache = CacheService.getScriptCache();
+  cache.putAll(parts, CACHE_SECONDS);
+  // เขียน meta ทีหลังสุด คนที่อ่านอยู่จะไม่ได้ข้อมูลครึ่งชุด
+  cache.put('meta', JSON.stringify({ id: id, n: n, at: Date.now() }), CACHE_SECONDS);
+}
+
+function meta_() {
+  const raw = CacheService.getScriptCache().get('meta');
+  return raw ? JSON.parse(raw) : null;
+}
+
+function readCache_() {
+  const meta = meta_();
+  if (!meta) return null;
+  const keys = [];
+  for (let i = 0; i < meta.n; i++) keys.push(meta.id + ':' + i);
+  const parts = CacheService.getScriptCache().getAll(keys);
+  if (keys.some(function (k) { return !parts[k]; })) return null;
+  return keys.map(function (k) { return parts[k]; }).join('');
+}
+
+function refreshTick() {
+  const meta = meta_();
+  const dirty = PropertiesService.getScriptProperties().getProperty('dirty');
+  if (dirty || !meta || Date.now() - meta.at > FORCE_MS) rebuild_();
+}
+
+// มีคนแก้ชีท → จดไว้ ให้รอบถัดไปอ่านใหม่ (ไม่นับแท็บ "รอติดต่อกลับ")
+function markDirty(e) {
+  const sheet = e && e.range ? e.range.getSheet().getName() : '';
+  if (sheet !== SHEET_NAMES.handoff) {
+    PropertiesService.getScriptProperties().setProperty('dirty', '1');
+  }
+}
+
+// onChange: แทรก/ลบแถว เพิ่มแท็บ · การพิมพ์แก้ค่าใช้ onEdit อยู่แล้ว
+function markChanged(e) {
+  if (e && e.changeType !== 'EDIT' && e.changeType !== 'FORMAT') markDirty();
+}
+
+function setupRefresh() {
+  const mine = ['refreshTick', 'markDirty', 'markChanged'];
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (mine.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+  const ss = SpreadsheetApp.getActive();
+  ScriptApp.newTrigger('refreshTick').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('markDirty').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger('markChanged').forSpreadsheet(ss).onChange().create();
+  rebuild_();
+  console.log('ติดตั้งเรียบร้อย');
 }
 
 function doPost(e) {

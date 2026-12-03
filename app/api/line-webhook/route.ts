@@ -70,7 +70,7 @@ import {
 type WebhookEvent = webhook.Event;
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60; // เผื่อดึงชีทช้า (สูงสุด 25 วิ) + AI + แจ้งเจ้าหน้าที่
 
 const recent = new Map<string, number>();
 const MIN = 60_000;

@@ -1,3 +1,5 @@
+import { waitUntil } from "@vercel/functions";
+
 export type BotData = {
   updatedAt: string;
   faq: [string, string, string][]; // [หมวด, คำถาม, คำตอบ]
@@ -12,9 +14,12 @@ export type BotData = {
   problems: string[];
 };
 
-const TTL_MS = 60_000;
-const TIMEOUT_MS = 10_000; // Apps Script ใช้เวลาราว 5-8 วินาที
+const TTL_MS = 60_000; // ข้อมูลใหม่กว่านี้ใช้ได้เลย
+// เก่ากว่า TTL แต่ไม่เกินนี้: ตอบจากข้อมูลเดิมทันที แล้วดึงใหม่เบื้องหลัง · เก่ากว่านี้ต้องรอดึง
+const MAX_STALE_MS = 10 * 60_000;
+const TIMEOUT_MS = 25_000; // Apps Script บางช่วงใช้เวลาเกิน 15 วินาที
 let cache: { data: BotData; at: number } | null = null;
+let inFlight: Promise<BotData | null> | null = null;
 
 function valid(d: unknown): d is BotData {
   const x = d as BotData;
@@ -27,9 +32,8 @@ function valid(d: unknown): d is BotData {
   );
 }
 
-export async function getBotData(): Promise<BotData | null> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.data;
-
+// คืน null เมื่อดึงไม่สำเร็จ (ไม่แตะ cache เดิม)
+async function load(): Promise<BotData | null> {
   const started = Date.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -61,14 +65,30 @@ export async function getBotData(): Promise<BotData | null> {
     cache = { data: json, at: Date.now() };
     return json;
   } catch (e) {
-    const ms = Date.now() - started;
-    if (cache) {
-      console.warn(`data fetch failed (${ms}ms), using stale cache:`, String(e));
-      return cache.data;
-    }
-    console.error(`data fetch failed (${ms}ms), no cache:`, String(e));
+    console.error(`data fetch failed (${Date.now() - started}ms):`, String(e));
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+// ข้อความที่เข้ามาพร้อมกันใช้การดึงครั้งเดียวกัน
+function refresh(): Promise<BotData | null> {
+  inFlight ??= load().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+export async function getBotData(): Promise<BotData | null> {
+  if (cache) {
+    const age = Date.now() - cache.at;
+    if (age < TTL_MS) return cache.data;
+    if (age < MAX_STALE_MS) {
+      // waitUntil: ให้ Vercel ทำงานต่อจนดึงเสร็จ แม้ตอบ webhook ไปแล้ว
+      waitUntil(refresh());
+      return cache.data;
+    }
+  }
+  return (await refresh()) ?? cache?.data ?? null;
 }
