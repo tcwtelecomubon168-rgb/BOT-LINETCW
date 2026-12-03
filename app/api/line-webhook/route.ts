@@ -39,6 +39,7 @@ import {
 } from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
+import { tabletListReply } from "@/lib/tablet-list";
 import {
   approvedReply,
   DEALER_ERROR_REPLY,
@@ -388,6 +389,19 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     console.log(JSON.stringify({ intent: "other", topic: "bare_product", by: "code" }));
     pushHistory(userId, "user", text);
     return;
+  }
+
+  // ขอราคาแท็บเล็ตทั้งหมด → ทำรายการจากชีท (ต้องอยู่ก่อนกฎใบราคา) · ไม่ใช่ = คืน undefined
+  if (/แท[็]?[บป]|tablet/i.test(text)) {
+    const sheet = await getBotData();
+    const list = sheet ? tabletListReply(sheet.price, text) : undefined;
+    if (list) {
+      console.log(JSON.stringify({ intent: "price", topic: "tablet_list", by: "code" }));
+      await reply(token, userId, list);
+      pushHistory(userId, "user", text);
+      pushHistory(userId, "admin", list);
+      return;
+    }
   }
 
   // ขอใบราคา → ตอบได้ทันทีโดยไม่ต้องใช้ข้อมูลชีทหรือ AI และไม่แจ้งกลุ่ม
