@@ -32,6 +32,11 @@ import {
   IPHONE_TABLE_NOTE,
   IPHONE_TABLE_PATH,
 } from "@/lib/installment";
+import {
+  asksIphoneCommission,
+  IPHONE_COMMISSION_NOTE,
+  IPHONE_COMMISSION_PATH,
+} from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
 import {
@@ -307,6 +312,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await reply(token, userId, card ? "" : payAnswer, undefined, card);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", payAnswer);
+    return;
+  }
+
+  // ถามค่าคอม iPhone → ส่งภาพตารางผลตอบแทน
+  if (asksIphoneCommission(text)) {
+    console.log(JSON.stringify({ intent: "price_list", topic: "iphone_commission", by: "code" }));
+    await reply(token, userId, "", `${baseUrl}${IPHONE_COMMISSION_PATH}`);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", IPHONE_COMMISSION_NOTE);
     return;
   }
 
