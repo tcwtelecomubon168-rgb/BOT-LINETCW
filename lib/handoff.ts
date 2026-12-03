@@ -51,6 +51,18 @@ const GROUP_TITLES: Partial<Record<HandoffReason, string>> = {
   lost_device: "🚨 ลูกค้าแจ้งเครื่องหาย",
 };
 
+// แจ้งเข้ากลุ่มทันทีเฉพาะนอกเวลาทำการ: 18:00 ถึงก่อน 09:00 (เวลาไทย)
+// ช่วงกลางวันพนักงานดูแชทเอง → ไม่ส่งเข้ากลุ่ม แต่ยังบันทึกลงชีท "รอติดต่อกลับ"
+export const GROUP_FROM_HOUR = 18;
+export const GROUP_UNTIL_HOUR = 9;
+
+export function inGroupHours(date = new Date()): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(date),
+  ) % 24;
+  return hour >= GROUP_FROM_HOUR || hour < GROUP_UNTIL_HOUR;
+}
+
 const TIMEOUT_MS = 5000;
 
 function withTimeout<T>(p: Promise<T>): Promise<T> {
@@ -120,6 +132,8 @@ export async function notifyStaff(input: HandoffInput): Promise<void> {
   const groupId = process.env.STAFF_GROUP_ID;
   if (!title) {
     console.log("handoff to sheet only:", reason);
+  } else if (!inGroupHours()) {
+    console.log("handoff to sheet only (daytime, group notified after 18:00):", reason);
   } else if (groupId) {
     labels.push("push group");
     tasks.push(
