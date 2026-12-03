@@ -22,6 +22,8 @@ const brandMatches = (said: string, rowBrand: string) =>
 
 export function findAskedRows(price: PriceRow[], text: string): PriceRow[] | undefined {
   const cleaned = text
+    // ชื่อเรียกย่อที่ร้านใช้: "36e" = ZTE Blade A36e (ใส่เฉพาะรุ่นที่ยืนยันแล้ว ห้ามเดาตัวอักษรนำหน้าทุกรุ่น)
+    .replace(/(?<![a-z0-9])(?:a\s*)?36e(?![a-z0-9])/gi, "A36e")
     .replace(/แรม/g, " ram ")
     .replace(/รอม/g, " rom ")
     .replace(COLOR, " ")
