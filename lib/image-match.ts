@@ -28,7 +28,7 @@ export const ramFits = (spec: { ram?: number; ramTotal?: number }, ram: number) 
 
 // คำที่ไม่ใช้แยกรุ่น (ยี่ห้อตรวจแยกต่างหาก)
 const IGNORE =
-  /apple|samsung|galaxy|oppo|vivo|realme|honor|xiaomi|redmi|infinix|tecno|zte|nubia|benco|nokia|tcl|new product|dualsim|wi-?fi/g;
+  /apple|samsung|galaxy|oppo|vivo|realme|honor|xiaomi|redmi|infinix|tecno|zte|blade|nubia|benco|nokia|tcl|new product|dualsim|wi-?fi/g;
 
 export const brandOf =(s: string) => {
   const t = s.toLowerCase().replace(/\s+/g, "");
