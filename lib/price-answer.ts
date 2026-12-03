@@ -6,7 +6,12 @@ import type { HistoryItem } from "./history";
 import { brandOf, parseSpec, ramFits } from "./image-match";
 
 type PriceRow = BotData["price"][number];
-const MAX_ROWS = 5;
+const MAX_ROWS = 15;
+
+// ส่วนต่อท้ายชื่อที่นับเป็นซีรีส์ของรุ่นเดียวกัน เช่น Reno 15 → 15F, 15 Pro
+const SERIES = /^(?:pro|max|ultra|lite|neo|plus|fe|\+|[a-z])+$/;
+// คำนำหน้าชื่อรุ่นที่ลูกค้ามักไม่พิมพ์: "17 pro" = iPhone 17 Pro, "go3" = SPARK GO3
+const shortKey = (key: string) => key.replace(/^(?:iphone|spark)(?=.)/, "");
 
 const ASKS_PRICE = /ราคา|ตัดสด|เท่าไหร่|เท่าไร|กี่บาท|price/i;
 // คำประกอบคำถามราคา (เรียงคำยาวก่อน) · คำนอกรายการนี้ = อาจเป็นเรื่องอื่น
@@ -24,6 +29,7 @@ export function findAskedRows(price: PriceRow[], text: string): PriceRow[] | und
   const cleaned = text
     // ชื่อเรียกย่อที่ร้านใช้: "36e" = ZTE Blade A36e (ใส่เฉพาะรุ่นที่ยืนยันแล้ว ห้ามเดาตัวอักษรนำหน้าทุกรุ่น)
     .replace(/(?<![a-z0-9])(?:a\s*)?36e(?![a-z0-9])/gi, "A36e")
+    .replace(/(?<![a-z])ip\s*(?=1\d(?!\d))/gi, "iphone ")
     .replace(/แรม/g, " ram ")
     .replace(/รอม/g, " rom ")
     .replace(COLOR, " ")
@@ -42,25 +48,30 @@ export function findAskedRows(price: PriceRow[], text: string): PriceRow[] | und
   if (!want.key || !/[a-z]|\d{2}/.test(want.key)) return undefined;
 
   const said = cleaned.match(BRAND)?.[0].toLowerCase();
-  let found = price
+  const fits = price
     .map((row) => ({ row, spec: parseSpec(row[1]) }))
     .filter(
       ({ row, spec }) =>
-        spec.key === want.key &&
         (!said || brandMatches(said, row[0])) &&
         (!want.storage || spec.storage === want.storage) &&
         (!want.ram || !spec.ram || ramFits(spec, want.ram)),
     );
+  const keys = (key: string) => [key, shortKey(key)];
+  const exact = fits.filter(({ spec }) => keys(spec.key).includes(want.key));
+  const series = fits.filter(({ spec }) =>
+    keys(spec.key).some((k) => k.startsWith(want.key) && SERIES.test(k.slice(want.key.length))),
+  );
+  // บอกความจุมาและมีรุ่นชื่อตรง = ต้องการรุ่นนั้น · ไม่บอก = เสนอทุกซีรีส์ (เฉพาะเมื่อมีรุ่นชื่อตรง)
+  let found = exact.length && (want.storage || want.ram) ? exact : exact.length ? [...exact, ...series.filter((s) => !exact.includes(s))] : [];
   // บอก 5G = เฉพาะ 5G · บอก 4G/LTE = ตัด 5G ออก · ไม่บอก = ตอบทุกแบบ
   if (want.network === "5g") found = found.filter((f) => f.spec.network === "5g");
   if (want.network === "4g") found = found.filter((f) => f.spec.network !== "5g");
   // บอก Wi-Fi = ไม่เอารุ่นใส่ซิม
   if (/wi-?fi/i.test(cleaned) && !want.network) found = found.filter((f) => !f.spec.network);
 
-  const rows = found.map((f) => f.row);
-  // ชื่อเดียวกันหลายยี่ห้อ หรือเยอะเกิน → ให้ขั้นตอนเดิมถามกลับ
-  if (!rows.length || rows.length > MAX_ROWS) return undefined;
-  return new Set(rows.map((r) => r[0])).size === 1 ? rows : undefined;
+  // เรียงตามลำดับในชีท · เยอะเกิน → ให้ขั้นตอนเดิมถามกลับ
+  const rows = price.filter((r) => found.some((f) => f.row === r));
+  return rows.length && rows.length <= MAX_ROWS ? rows : undefined;
 }
 
 // ชื่อในชีทบางแถวไม่มียี่ห้อ เช่น "Note80 Ram4 Rom64"
@@ -71,9 +82,9 @@ function fullName(row: PriceRow): string {
 
 // รุ่นเดียวกันมีหลายสเปค → ถามก่อน ยังไม่แจ้งราคา
 // คำถามเก็บรายการสเปคและชนิดราคาไว้ในตัว จึงตอบต่อได้จากประวัติแชท
-const SPEC_HEAD = "รุ่นนี้มีหลายสเปคค่ะ";
-const SPEC_ASK = "ต้องการราคาสเปคไหนคะ";
-const SPEC_ASK_CASH = "ต้องการราคาตัดสดสเปคไหนคะ";
+const SPEC_HEAD = "มีหลายรุ่นหลายสเปคค่ะ";
+const SPEC_ASK = "ต้องการราคาตัวไหนคะ";
+const SPEC_ASK_CASH = "ต้องการราคาตัดสดตัวไหนคะ";
 
 const specQuestion = (rows: PriceRow[], cashOnly: boolean) =>
   [SPEC_HEAD, ...rows.map((r) => `- ${fullName(r).trim()}`), cashOnly ? SPEC_ASK_CASH : SPEC_ASK].join("\n");
@@ -81,10 +92,13 @@ const specQuestion = (rows: PriceRow[], cashOnly: boolean) =>
 const priceLine = (row: PriceRow, cashOnly: boolean) =>
   `${fullName(row)} ราคาตัดสด ${row[2]} บาท${cashOnly ? "" : ` ราคาปลีก ${row[3]} บาท`} ค่ะ 😊`;
 
-// คำตอบสเปค เช่น 4/128 · 128 · แรม 8 · 5G · มีคำอื่นปน = undefined
+// คำตอบเลือกรุ่น/สเปค เช่น 4/128 · 128 · pro · pro max · iphone · ธรรมดา · มีคำอื่นปน = undefined
 function pickSpec(rows: PriceRow[], text: string): PriceRow[] | undefined {
-  const t = text
+  let t = text
     .toLowerCase()
+    .replace(/โปร\s*แม็?กซ์?/g, " pro max ")
+    .replace(/โปร/g, " pro ")
+    .replace(/ไอ\s*โฟ[นล]/g, " iphone ")
     .replace(/แรม/g, " ram ")
     .replace(/รอม/g, " rom ")
     .replace(COLOR, " ")
@@ -93,9 +107,20 @@ function pickSpec(rows: PriceRow[], text: string): PriceRow[] | undefined {
     .replace(/[?!.,:]+(?!\d)/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!t || /[ก-๙]/.test(t)) return undefined;
+  const plain = /ธรรมดา|ปกติ/.test(t);
+  t = t.replace(/ธรรมดา|ปกติ/g, " ").trim();
+  const said = t.match(BRAND)?.[0];
+  if (said && said !== "iphone") t = t.replace(said, " ").trim();
+  if (/[ก-๙]/.test(t) || (!t && !plain && !said)) return undefined;
 
-  const candidates = rows.map((row) => ({ row, spec: parseSpec(row[1]) }));
+  let candidates = rows.map((row) => ({ row, spec: parseSpec(row[1]) }));
+  if (said) candidates = candidates.filter((c) => brandMatches(said, c.row[0]));
+  if (plain && candidates.length) {
+    // ตัวธรรมดา = ชื่อรุ่นสั้นสุดในรายการ
+    const min = Math.min(...candidates.map((c) => shortKey(c.spec.key).length));
+    candidates = candidates.filter((c) => shortKey(c.spec.key).length === min);
+  }
+  if (said === "iphone") t = t.replace(/^iphone$/, "");
   let want = parseSpec(t);
   const single = t.match(/^(ram|rom)?\s*(\d{1,4})\s*(?:gb|g)?$/);
   if (single) {
@@ -103,13 +128,17 @@ function pickSpec(rows: PriceRow[], text: string): PriceRow[] | undefined {
     const isRam = single[1] === "ram" || (!single[1] && n < 32);
     want = { key: "", ...(isRam ? { ram: n } : { storage: n }) };
   }
-  // พิมพ์ชื่อรุ่นอื่นมา = ไม่ใช่คำตอบสเปค
-  if (want.key && !candidates.some((c) => c.spec.key === want.key)) return undefined;
-  if (!want.ram && !want.storage && !want.network) return undefined;
-
-  const found = candidates.filter(
+  // ชื่อเต็ม ชื่อสั้น หรือส่วนท้าย (pro, max, f) · ไม่ตรงเลย = พิมพ์รุ่นอื่นมา ไม่ใช่คำตอบ
+  const named = candidates.filter(({ spec }) => [spec.key, shortKey(spec.key)].includes(want.key));
+  const tail = candidates.filter(
     ({ spec }) =>
-      (!want.key || spec.key === want.key) &&
+      (SERIES.test(want.key) || /^\d{2,}[a-z+]+$/.test(want.key)) && spec.key.endsWith(want.key),
+  );
+  const byName = !want.key ? candidates : named.length ? named : tail;
+  if (!want.key && !want.ram && !want.storage && !want.network && !plain && !said) return undefined;
+
+  const found = byName.filter(
+    ({ spec }) =>
       (!want.storage || spec.storage === want.storage) &&
       (!want.ram || ramFits(spec, want.ram)) &&
       (!want.network || (want.network === "5g") === (spec.network === "5g")),
