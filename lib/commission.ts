@@ -1,6 +1,6 @@
 // ถามค่าคอม iPhone → ส่งภาพตารางผลตอบแทน
 // ภาพเป็นไฟล์คงที่: ตัวเลขเปลี่ยนต้องเปลี่ยนไฟล์ใน public/ และใช้ชื่อไฟล์ใหม่ (กัน LINE จำภาพเก่า)
-export const IPHONE_COMMISSION_PATH = "/iphone-commission-20261203.jpg";
+export const IPHONE_COMMISSION_PATH = "/iphone-commission-20261204.jpg";
 // บันทึกในประวัติแชทเท่านั้น (ไม่ได้ส่งให้ลูกค้า · ส่งรูปอย่างเดียว)
 export const IPHONE_COMMISSION_NOTE = "(ส่งภาพตารางค่าคอม iPhone)";
 
