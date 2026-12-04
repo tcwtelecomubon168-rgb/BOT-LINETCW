@@ -44,6 +44,8 @@ export function parseSpec(name: string): Spec {
   let t = name
     .toLowerCase()
     .replace(/\d+(\.\d+)?\s*(-?\s*inch|")/g, " ") // ขนาดจอ
+    // แท็บเล็ตบางชื่อเขียนขนาดจอไม่มีหน่วย เช่น "Pad 2 9.7" → ตัดให้ตรงกับที่พิมพ์ว่า "Pad 2"
+    .replace(/(?<=(?:pad|tab)\b.*)\s\d{1,2}\.\d(?![\d.])/g, " ")
     .replace(/\(\s*(\d\.\d|20\d\d)\s*\)/g, " ") // (2.8) (2024)
     // ร้านยืนยัน: รุ่นที่มีตัว T เดี่ยว (5G T, LTE T, Y05 T) ราคาเท่ารุ่นปกติ · "T20", "15T" ไม่ตัด
     .replace(/\s+t(?=\s*\(|\s+\d|\s*$)/g, " ")
