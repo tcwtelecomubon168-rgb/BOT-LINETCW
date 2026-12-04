@@ -1,6 +1,6 @@
 // ขอราคาผ่อน/ไฟแนนซ์ iPhone → ส่งภาพตารางราคา (ข้อยกเว้นของกฎ "ข้อความเรื่องผ่อน บอทเงียบ")
 // ภาพเป็นไฟล์คงที่: ราคาเปลี่ยนต้องเปลี่ยนไฟล์ใน public/ และใช้ชื่อไฟล์ใหม่ (กัน LINE จำภาพเก่า)
-export const IPHONE_TABLE_PATH = "/iphone-price-20261204.jpg";
+export const IPHONE_TABLE_PATH = "/iphone-price-20261204b.jpg";
 // บันทึกในประวัติแชทเท่านั้น (ไม่ได้ส่งให้ลูกค้า · ส่งรูปอย่างเดียว)
 export const IPHONE_TABLE_NOTE = "(ส่งภาพตารางราคา iPhone)";
 
