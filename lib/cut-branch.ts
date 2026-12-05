@@ -4,6 +4,7 @@ import {
   COLOR_PICK,
   COLOR_PREFIX,
   colorPart,
+  namesFromText,
   narrow,
   sameModel,
   underTitle,
@@ -160,6 +161,15 @@ export function pickedBranchReply(text: string, stock: Row[]): GeminiResult | un
   };
 }
 
+// ข้อความขอตัดของที่บอกรุ่นชัดและมีที่สาขา → โค้ดตอบเอง ไม่ผ่าน AI · undefined = ให้ AI ตามเดิม
+export function cutRequest(text: string, history: HistoryItem[], stock: Row[]): GeminiResult | undefined {
+  if (!CUT.test(text)) return undefined;
+  const names = Array.from(new Set(plainRows(stock).map((x) => x[1])));
+  const product = namesFromText(names, text)[0];
+  if (!product) return undefined;
+  return verifyCutBranch({ intent: "cut_branch", product: "", reply: "" }, text, history, stock);
+}
+
 export function verifyCutBranch(
   r: GeminiResult,
   text: string,
@@ -189,6 +199,11 @@ export function verifyCutBranch(
 
   // AI ใส่แค่รุ่น (ไม่ครบสี/ความจุ) → ยึดรุ่นไว้ แล้วถามส่วนที่ขาดด้านล่าง
   if (!product && r.product) product = modelNames(names, withoutT(r.product))[0];
+  // AI ไม่ใส่สินค้า → หารุ่นจากข้อความที่ลูกค้าพิมพ์เอง
+  for (const message of saidInRequest(text, history)) {
+    if (product) break;
+    product = namesFromText(names, message)[0];
+  }
 
   if (!product) {
     // ตรวจไม่ได้ → ห้ามปล่อยคำตอบที่อ้างชื่อสาขา หรือยืนยันว่ามีของ

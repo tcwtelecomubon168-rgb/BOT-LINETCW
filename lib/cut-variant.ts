@@ -1,7 +1,8 @@
 // ตัดของสาขา: ห้ามเลือกสี/ความจุแทนลูกค้า · มีให้เลือกหลายแบบและยังไม่บอก → ถามก่อน
 import { brandOf, parseSpec } from "./image-match";
 import { beforeColor } from "./sku-match";
-import { wantedColor } from "./stock-location";
+import { translateThai } from "./match";
+import { modelNames, wantedColor } from "./stock-location";
 
 export const VARIANT_HEAD = "มีให้เลือกค่ะ";
 export const VARIANT_ASK = "คุณลูกค้าต้องการตัดสีไหนคะ";
@@ -23,6 +24,26 @@ const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 // รุ่นเดียวกันทุกความจุและสี
 export const sameModel = (names: string[], product: string) =>
   beforeColor(product) ? names.filter((n) => modelKey(n) === modelKey(product)) : [product];
+
+// รุ่นที่ลูกค้าพิมพ์ในคำขอตัดของ → ชื่อสินค้าในสต๊อกที่ตรงรุ่น (ไม่ต้องพึ่ง AI) · บอกไม่ได้ = []
+export function namesFromText(names: string[], text: string): string[] {
+  const colorWords = new Set(names.flatMap((n) => colorPart(n).toLowerCase().match(/[a-z]{3,}/g) ?? []));
+  const query = translateThai(text.replace(/(?:จำนวน\s*)?\d+\s*เครื่อง|จำนวน\s*\d+/g, " "))
+    .replace(/แรม/g, " ram ")
+    .replace(/รอม/g, " rom ")
+    .replace(/[ก-๙]+/g, " ")
+    .replace(/(?<![a-z])(?:big\s*c|lotus|central|kiosk|shop|event|s43)(?![a-z])/g, " ")
+    .replace(/[a-z]{3,}/g, (w) => (colorWords.has(w) ? " " : w))
+    .replace(/[?!.,:()]+(?!\d)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    // "iphone 17 256" ไม่มีหน่วย
+    .replace(/(\S)\s+(64|128|256|512)(?=\s|$)/, "$1 $2gb");
+  if (!/\d/.test(query)) return [];
+  const found = modelNames(names, query);
+  // พิมพ์แค่ "17 pro max" = iPhone
+  return found.length || !/^1\d(?!\d)/.test(query) ? found : modelNames(names, `iphone ${query}`);
+}
 
 // ความจุที่ลูกค้าพิมพ์ เช่น 256 · 256GB · 1TB · 8/256
 function byCapacity(options: string[], message: string): string[] {

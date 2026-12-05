@@ -9,7 +9,7 @@ import {
 } from "@/lib/bank";
 import { askGemini, type GeminiResult } from "@/lib/gemini";
 import { verifyStock } from "@/lib/stock";
-import { pickedBranchReply, variantReply, verifyCutBranch } from "@/lib/cut-branch";
+import { cutRequest, pickedBranchReply, variantReply, verifyCutBranch } from "@/lib/cut-branch";
 import { VARIANT_HEAD } from "@/lib/cut-variant";
 import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
@@ -590,8 +590,13 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // ถามว่ามีของไหมโดยระบุรุ่นชัด → โค้ดตอบสีและสต๊อกที่มีของ
   const stocked =
     priced || payType ? undefined : stockAnswer(data, text, detectArea(text, history));
+  // ขอตัดของที่บอกรุ่นชัด → โค้ดถามสี/ความจุ/สาขาเอง
+  const cut = payType ? undefined : cutRequest(text, history, data.branchStock);
   let r: GeminiResult;
-  if (stocked) {
+  if (cut) {
+    console.log(JSON.stringify({ intent: cut.intent, by: "code", topic: "cut_branch" }));
+    r = cut;
+  } else if (stocked) {
     console.log(JSON.stringify({ intent: "stock", by: "code" }));
     r = { intent: "stock", reply: stocked.reply, inStock: true, product: stocked.product };
   } else if (priced) {

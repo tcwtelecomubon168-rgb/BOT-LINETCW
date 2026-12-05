@@ -50,6 +50,12 @@ const ALIASES: Record<string, string[]> = {
 const ALIAS_KEYS = Object.keys(ALIASES).sort((a, b) => b.length - a.length);
 const STOP = new Set(["gb", "tb", "ram", "rom", "the", "and", "for"]);
 
+// แปลคำไทยในตารางเป็นอังกฤษ โดยคงลำดับคำเดิม เช่น "ไอโฟน 17 โปรแม็ก" → "iphone 17 pro max"
+export const translateThai = (text: string) =>
+  ALIAS_KEYS.reduce((t, k) => t.split(k).join(` ${ALIASES[k].join(" ")} `), text.toLowerCase())
+    .replace(/\s+/g, " ")
+    .trim();
+
 // token = คำอังกฤษ/ตัวเลขจากข้อความ + คำที่แปลจากคำไทยตามตาราง ALIASES
 // (ตัวเลข/ตัวอักษรติดกันถูกแยก เช่น 256gb → 256 + gb, iphone17 → iphone + 17)
 export function queryTokens(text: string): string[] {
