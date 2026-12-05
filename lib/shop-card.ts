@@ -69,7 +69,11 @@ function modelRow(m: ShopModel): messagingApi.FlexComponent {
 
 const bytes = (x: unknown) => Buffer.byteLength(JSON.stringify(x), "utf8");
 
-export function shopStockCards(shop: string, items: [string, number][]): messagingApi.FlexMessage[] {
+export function shopStockCards(
+  shop: string,
+  items: [string, number][],
+  code?: string,
+): messagingApi.FlexMessage[] {
   const total = items.reduce((n, [, q]) => n + q, 0);
   const pages: messagingApi.FlexComponent[][] = [[]];
   let size = 0;
@@ -108,6 +112,9 @@ export function shopStockCards(shop: string, items: [string, number][]): messagi
           paddingAll: "14px",
           contents: [
             { type: "text", text: `สต๊อกร้าน ${shop}`, color: "#FFFFFF", weight: "bold", size: "lg", wrap: true },
+            ...(code
+              ? [{ type: "text" as const, text: `รหัสร้าน F-${code}`, color: "#FFFFFF", size: "md" as const, margin: "sm" as const }]
+              : []),
             { type: "text", text: `รวม ${total} เครื่อง${part}`, color: "#FFFFFF", size: "sm", margin: "sm" },
           ],
         },

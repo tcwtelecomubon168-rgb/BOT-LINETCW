@@ -240,6 +240,7 @@ function shopStock_(name, code) {
   return {
     status: 'ok',
     shop: shopLabel_(found[0]),
+    code: shopCode_(found[0]),
     items: Object.keys(counts).sort().map(function (k) { return [k, counts[k]]; }),
   };
 }

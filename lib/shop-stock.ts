@@ -35,7 +35,7 @@ export function parseShopCodeReply(text: string, history: HistoryItem[]) {
 }
 
 export type ShopStock =
-  | { status: "ok"; shop: string; items: [string, number][] }
+  | { status: "ok"; shop: string; code?: string; items: [string, number][] }
   | { status: "many"; shops: string[]; count: number; sameName?: boolean }
   | { status: "none" };
 
@@ -75,6 +75,7 @@ export function shopStockMessages(result: ShopStock): string[] {
   const total = result.items.reduce((n, [, q]) => n + q, 0);
   const lines = [
     `สต๊อกร้าน ${result.shop}`,
+    ...(result.code ? [`รหัสร้าน F-${result.code}`] : []),
     ...result.items.map(([product, q]) => `- ${product} : ${q}`),
     `รวม ${total} เครื่องค่ะ`,
   ];
