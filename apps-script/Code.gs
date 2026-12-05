@@ -141,6 +141,7 @@ function doPost(e) {
     return json_({ error: 'bad request' });
   }
   if (b.key !== KEY) return json_({ error: 'forbidden' });
+  if (b.action === 'shop_stock') return json_(shopStock_(b.name, b.code));
   if (b.action) return json_(dealerAction_(b)); // ลงทะเบียนร้านตัวแทน
 
   const lock = LockService.getScriptLock();
@@ -168,6 +169,79 @@ function doPost(e) {
 function safe_(v) {
   const s = String(v === undefined || v === null ? '' : v);
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+
+/* ---------------- สต๊อกร้านตัวแทน (ขอสต๊อก ชื่อร้าน) ---------------- */
+
+// ตัดรหัสนำหน้า เช่น "F-ANHP-" ช่องว่าง และคำว่า "ร้าน" เพื่อเทียบชื่อ
+function shopLabel_(s) {
+  return trim_(s).replace(/^F-[A-Za-z0-9]+-/, '');
+}
+function shopKey_(s) {
+  return shopLabel_(s).toLowerCase().replace(/\s+/g, '').replace(/^ร้าน/, '');
+}
+
+// ส่งเฉพาะชื่อสินค้ากับจำนวนของร้านเดียว · ห้ามส่ง IMEI/Serial ออกไป
+// ชื่อร้านซ้ำกันแยกด้วยรหัส (ส่วน XXXX ใน F-XXXX-ชื่อร้าน)
+function shopCode_(s) {
+  const m = trim_(s).match(/^F-([A-Za-z0-9]+)/);
+  return m ? m[1].toUpperCase() : '';
+}
+
+function shopStock_(name, code) {
+  const query = shopKey_(name);
+  if (query.length < 2) return { status: 'none' };
+  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAMES.tac);
+  if (!sheet) return { status: 'none' };
+  const grid = sheet.getDataRange().getDisplayValues();
+  const head = grid[0].map(trim_);
+  const c = head.indexOf('TAC');
+  const p = head.indexOf('ชื่อสินค้า');
+  const s = head.indexOf('ชื่อร้านค้า');
+  if (p < 0 || s < 0) return { status: 'none' };
+
+  const shops = {};
+  for (let r = 1; r < grid.length; r++) {
+    const shop = trim_(grid[r][s]);
+    if (shop) shops[shop] = true;
+  }
+  const all = Object.keys(shops);
+  // ชื่อเต็มพร้อมรหัส → ชื่อร้านตรงกัน → ชื่อที่มีคำนั้นอยู่ (อย่างน้อย 4 ตัวอักษร)
+  const full = trim_(name).toLowerCase();
+  let found = all.filter(function (x) { return x.toLowerCase() === full; });
+  if (!found.length) found = all.filter(function (x) { return shopKey_(x) === query; });
+  if (!found.length && query.length >= 4) {
+    found = all.filter(function (x) { return shopKey_(x).indexOf(query) >= 0; });
+  }
+  if (code) {
+    found = found.filter(function (x) { return shopCode_(x) === String(code).toUpperCase(); });
+  }
+  if (!found.length) return { status: 'none' };
+  if (found.length > 1) {
+    // sameName = ชื่อเดียวกันคนละรหัส → บอทถามรหัส · คนละชื่อ → แสดงให้เลือก (เยอะเกินไม่แสดง)
+    const same = found.every(function (x) { return shopKey_(x) === shopKey_(found[0]); });
+    return { status: 'many', count: found.length, sameName: same,
+      shops: !same && found.length <= 5 ? found : [] };
+  }
+
+  const counts = {};
+  const seen = {};
+  for (let r = 1; r < grid.length; r++) {
+    if (trim_(grid[r][s]) !== found[0]) continue;
+    const product = trim_(grid[r][p]);
+    if (!product) continue;
+    const device = c < 0 ? '' : trim_(grid[r][c]);
+    if (device.length >= 10) { // เลขเครื่องเดียวกันถูกวางซ้ำ นับครั้งเดียว
+      if (seen[device]) continue;
+      seen[device] = true;
+    }
+    counts[product] = (counts[product] || 0) + 1;
+  }
+  return {
+    status: 'ok',
+    shop: shopLabel_(found[0]),
+    items: Object.keys(counts).sort().map(function (k) { return [k, counts[k]]; }),
+  };
 }
 
 /* ---------------- ร้านตัวแทน: ลงทะเบียนบัญชี LINE ---------------- */

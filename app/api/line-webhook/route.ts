@@ -41,6 +41,15 @@ import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
 import { tabletListReply } from "@/lib/tablet-list";
 import {
+  fetchShopStock,
+  parseShopCodeReply,
+  parseShopStockCommand,
+  SHOP_CODE_WRONG,
+  shopCodeAsk,
+  SHOP_NAME_ASK,
+  shopStockMessages,
+} from "@/lib/shop-stock";
+import {
   approvedReply,
   DEALER_ERROR_REPLY,
   isRegisterCommand,
@@ -236,6 +245,58 @@ async function replyRegister(token: string, userId: string) {
   await reply(token, userId, answer);
 }
 
+async function replyShopMessages(token: string, userId: string, messages: string[]) {
+  try {
+    await lineClient.replyMessage({
+      replyToken: token,
+      messages: messages.map((t) => ({ type: "text" as const, text: t })),
+    });
+  } catch (e) {
+    console.error("reply failed", userId, String(e));
+  }
+}
+
+// false = ไม่ใช่ชื่อร้าน (เช่น "ขอสต๊อก A07") ให้เข้าขั้นตอนปกติ
+async function replyShopStock(token: string, userId: string, text: string, name: string) {
+  if (!name) {
+    await reply(token, userId, SHOP_NAME_ASK);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", SHOP_NAME_ASK);
+    return true;
+  }
+  const result = await fetchShopStock(name);
+  console.log(JSON.stringify({ intent: "shop_stock", status: result?.status ?? "error" }));
+  // ดึงไม่ได้ หรือไม่พบร้านแต่ดูเหมือนชื่อสินค้า
+  if (!result) return false;
+  if (result.status === "none" && /\d|iphone|samsung|oppo|vivo|realme|honor|redmi|tecno|infinix|zte/i.test(name)) {
+    return false;
+  }
+  // ชื่อซ้ำ → ถามรหัสร้าน
+  const ask =
+    result.status === "many" && result.sameName ? shopCodeAsk(name) : undefined;
+  await replyShopMessages(token, userId, ask ? [ask] : shopStockMessages(result));
+  pushHistory(userId, "user", text);
+  pushHistory(userId, "admin", ask ?? "(ส่งสต๊อกร้าน)");
+  return true;
+}
+
+// ร้านตอบรหัสหลังบอทถาม · false = ดึงไม่ได้
+async function replyShopCode(
+  token: string,
+  userId: string,
+  text: string,
+  picked: { name: string; code: string; ask: string },
+) {
+  const result = await fetchShopStock(picked.name, picked.code);
+  console.log(JSON.stringify({ intent: "shop_stock", byCode: true, status: result?.status ?? "error" }));
+  if (!result) return false;
+  const wrong = result.status === "none" ? `${picked.ask}\n${SHOP_CODE_WRONG}` : undefined;
+  await replyShopMessages(token, userId, wrong ? [wrong] : shopStockMessages(result));
+  pushHistory(userId, "user", text);
+  pushHistory(userId, "admin", wrong ?? "(ส่งสต๊อกร้าน)");
+  return true;
+}
+
 async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   if (ev.type === "join") {
     const src = ev.source;
@@ -282,6 +343,13 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await replyRegister(token, userId);
     return;
   }
+
+  // ขอสต๊อก + ชื่อร้าน → ส่งสต๊อกของร้านตัวแทนนั้น
+  const shopName = parseShopStockCommand(text);
+  if (shopName !== undefined && (await replyShopStock(token, userId, text, shopName))) return;
+
+  const shopPick = parseShopCodeReply(text, getHistory(userId));
+  if (shopPick && (await replyShopCode(token, userId, text, shopPick))) return;
 
   // แจ้งเครื่องหาย → ขั้นตอนเร่งด่วน + แจ้งเจ้าหน้าที่ (ต้องอยู่ก่อนกฎเรื่องผ่อน)
   if (isLostDevice(text)) {
