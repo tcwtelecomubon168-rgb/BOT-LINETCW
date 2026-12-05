@@ -1,9 +1,9 @@
 // สต๊อกร้านแบบการ์ด (Flex): จัดกลุ่มตามยี่ห้อ → รุ่น/ความจุ → สีและจำนวน
 import type { messagingApi } from "@line/bot-sdk";
+import { chunk, flexPages } from "./card-pages";
 import { beforeColor } from "./sku-match";
 
 const GREEN = "#1B7F3B";
-const MAX_BYTES = 24_000; // LINE จำกัดการ์ดละ 30KB
 const MAX_CARDS = 5; // ตอบได้ครั้งละไม่เกิน 5 ข้อความ
 
 export type ShopModel = { brand: string; model: string; total: number; colors: [string, number][] };
@@ -67,59 +67,41 @@ function modelRow(m: ShopModel): messagingApi.FlexComponent {
   };
 }
 
-const bytes = (x: unknown) => Buffer.byteLength(JSON.stringify(x), "utf8");
-
 export function shopStockCards(
   shop: string,
   items: [string, number][],
   code?: string,
 ): messagingApi.FlexMessage[] {
   const total = items.reduce((n, [, q]) => n + q, 0);
-  const pages: messagingApi.FlexComponent[][] = [[]];
-  let size = 0;
-  let brand = "";
-  for (const m of groupStock(items)) {
-    const row = modelRow(m);
-    const rowSize = bytes(row);
-    let page = pages[pages.length - 1];
-    if (page.length && size + rowSize > MAX_BYTES) {
-      pages.push((page = []));
-      size = 0;
-      brand = ""; // การ์ดใหม่ขึ้นหัวยี่ห้ออีกครั้ง
-    }
-    if (m.brand !== brand) {
-      brand = m.brand;
-      const bar = brandBar(brand);
-      page.push(bar);
-      size += bytes(bar);
-    }
-    page.push(row);
-    size += rowSize;
-  }
+  const pages = chunk(groupStock(items));
 
-  return pages.slice(0, MAX_CARDS).map((contents, i) => {
-    const part = pages.length > 1 ? ` (${i + 1}/${pages.length})` : "";
+  const bubbles = pages.map((models, i): messagingApi.FlexBubble => {
+    const part = pages.length > 1 ? ` · หน้า ${i + 1}/${pages.length}` : "";
+    const contents: messagingApi.FlexComponent[] = [];
+    let brand = ""; // หน้าใหม่ขึ้นหัวยี่ห้ออีกครั้ง
+    for (const m of models) {
+      if (m.brand !== brand) contents.push(brandBar((brand = m.brand)));
+      contents.push(modelRow(m));
+    }
     return {
-      type: "flex",
-      altText: `สต๊อกร้าน ${shop} รวม ${total} เครื่อง${part}`.slice(0, 400),
-      contents: {
-        type: "bubble",
-        size: "mega",
-        header: {
-          type: "box",
-          layout: "vertical",
-          backgroundColor: GREEN,
-          paddingAll: "14px",
-          contents: [
-            { type: "text", text: `สต๊อกร้าน ${shop}`, color: "#FFFFFF", weight: "bold", size: "lg", wrap: true },
-            ...(code
-              ? [{ type: "text" as const, text: `รหัสร้าน F-${code}`, color: "#FFFFFF", size: "md" as const, margin: "sm" as const }]
-              : []),
-            { type: "text", text: `รวม ${total} เครื่อง${part}`, color: "#FFFFFF", size: "sm", margin: "sm" },
-          ],
-        },
-        body: { type: "box", layout: "vertical", paddingAll: "14px", contents },
+      type: "bubble",
+      size: "mega",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: GREEN,
+        paddingAll: "14px",
+        contents: [
+          { type: "text", text: `สต๊อกร้าน ${shop}`, color: "#FFFFFF", weight: "bold", size: "lg", wrap: true },
+          ...(code
+            ? [{ type: "text" as const, text: `รหัสร้าน F-${code}`, color: "#FFFFFF", size: "md" as const, margin: "sm" as const }]
+            : []),
+          { type: "text", text: `รวม ${total} เครื่อง${part}`, color: "#FFFFFF", size: "sm", margin: "sm" },
+        ],
       },
+      body: { type: "box", layout: "vertical", paddingAll: "14px", contents },
     };
   });
+
+  return flexPages(`สต๊อกร้าน ${shop} รวม ${total} เครื่อง`, bubbles).slice(0, MAX_CARDS);
 }

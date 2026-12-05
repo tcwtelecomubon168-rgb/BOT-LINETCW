@@ -1,10 +1,25 @@
 // ตัดของสาขา: AI มีหน้าที่แค่ระบุสินค้า · "สาขาไหนมีของ" โค้ดตรวจจากชีทและเขียนคำตอบเอง
 import { CUT_BRANCH_REPLY } from "./constants";
+import {
+  COLOR_PICK,
+  COLOR_PREFIX,
+  colorPart,
+  narrow,
+  sameModel,
+  underTitle,
+  VARIANT_HEAD,
+  variantAskReply,
+  variantPickText,
+  withoutT,
+} from "./cut-variant";
+import { modelNames } from "./stock-location";
 import type { GeminiResult } from "./gemini";
 import type { HistoryItem } from "./history";
 import { CUT, ZONE_ASK_REPLY, ZONE_BRANCHES, zoneAnswer, chosenZone } from "./kantharalak";
 
 type Row = [string, string]; // [สาขา, ชื่อสินค้า]
+
+const plainRows = (rows: Row[]): Row[] => rows.map(([branch, name]) => [branch, withoutT(name)]);
 
 const ONLY_ONE_ASK = "คุณลูกค้าต้องการตัดจากสาขานี้ไหมคะ";
 export const SPEC_ASK_REPLY = "รบกวนคุณลูกค้าแจ้งรุ่น ความจุ และสีที่ต้องการตัดอีกครั้งนะคะ";
@@ -38,6 +53,50 @@ export function mentionedBranches(text: string, branches: string[]): string[] {
     if (t.includes(word) && narrowed.length) found = narrowed;
   }
   return found;
+}
+
+// ข้อความของลูกค้าในคำขอตัดของนี้ (ใหม่สุดก่อน)
+function saidInRequest(text: string, history: HistoryItem[]): string[] {
+  const said: string[] = [];
+  const all: HistoryItem[] = [...history, { role: "user", text }];
+  for (let i = all.length - 1; i >= 0; i--) {
+    if (all[i].role !== "user") continue;
+    said.push(all[i].text);
+    if (CUT.test(all[i].text)) break;
+  }
+  return said;
+}
+
+// กดเลือกสี/ความจุจากการ์ด หรือพิมพ์ตอบหลังบอทถาม · undefined = ให้เข้าขั้นตอนปกติ
+export function variantReply(
+  text: string,
+  history: HistoryItem[],
+  rows: Row[],
+): GeminiResult | undefined {
+  const names = Array.from(new Set(plainRows(rows).map((x) => x[1])));
+  let product = names.find((n) => text === variantPickText(n));
+  const tapped = text.match(COLOR_PICK);
+  if (tapped) {
+    product = underTitle(names, tapped[2]).find(
+      (n) => colorPart(n).toLowerCase() === tapped[1].toLowerCase(),
+    );
+    if (!product) return undefined;
+  }
+  if (!product) {
+    const lastAdmin = [...history].reverse().find((h) => h.role === "admin")?.text ?? "";
+    if (!lastAdmin.includes(`${VARIANT_HEAD}\n- `) || text.length > 40) return undefined;
+    // รายการเป็นชื่อสินค้าเต็ม หรือเป็นชื่อสีใต้หัวข้อรุ่น
+    const listed = (line: string) => lastAdmin.includes(`\n- ${line}\n`);
+    const colored = underTitle(names, lastAdmin.split(` ${VARIANT_HEAD}`)[0]).filter((n) =>
+      listed(`${COLOR_PREFIX}${colorPart(n)}`),
+    );
+    const options = colored.length ? colored : names.filter(listed);
+    const left = narrow(options, [text]);
+    if (!left.length || left.length === options.length) return undefined;
+    product = left[0];
+  }
+  const r: GeminiResult = { intent: "cut_branch", product, reply: "" };
+  return verifyCutBranch(r, text, history, rows);
 }
 
 // สาขาที่ลูกค้าระบุสำหรับคำขอนี้ · ย้อนดูได้ไม่เกินข้อความที่เริ่มคำขอตัดของ
@@ -85,7 +144,8 @@ export const branchPickText = (branch: string, product: string) =>
 const PICK = /^ตัดของสาขา (.+)\n(.+)$/;
 
 // undefined = ไม่ใช่ข้อความจากการ์ด หรือไม่มีสาขาใดมีของแล้ว (ให้เข้าขั้นตอนปกติ)
-export function pickedBranchReply(text: string, rows: Row[]): GeminiResult | undefined {
+export function pickedBranchReply(text: string, stock: Row[]): GeminiResult | undefined {
+  const rows = plainRows(stock);
   const m = text.match(PICK);
   if (!m) return undefined;
   const [, branch, product] = m;
@@ -104,8 +164,9 @@ export function verifyCutBranch(
   r: GeminiResult,
   text: string,
   history: HistoryItem[],
-  rows: Row[],
+  stock: Row[],
 ): GeminiResult {
+  const rows = plainRows(stock);
   const accepted = r.errorReason ? undefined : acceptedOffer(text, history, rows);
   if (accepted) {
     return { ...r, ...accepted, intent: "cut_branch", reply: CUT_BRANCH_REPLY, inStock: true };
@@ -120,11 +181,14 @@ export function verifyCutBranch(
 
   // หาชื่อสินค้าที่ตรงทั้งชื่อ (รวมสี) · ถ้า AI ไม่ใส่ product ให้หาจากคำตอบ
   const names = Array.from(new Set(rows.map((x) => x[1])));
-  let product = names.find((n) => normName(n) === normName(r.product ?? ""));
+  let product = names.find((n) => normName(n) === normName(withoutT(r.product ?? "")));
   if (!product) {
     const inReply = names.filter((n) => normName(r.reply).includes(normName(n)));
     if (inReply.length === 1) product = inReply[0];
   }
+
+  // AI ใส่แค่รุ่น (ไม่ครบสี/ความจุ) → ยึดรุ่นไว้ แล้วถามส่วนที่ขาดด้านล่าง
+  if (!product && r.product) product = modelNames(names, withoutT(r.product))[0];
 
   if (!product) {
     // ตรวจไม่ได้ → ห้ามปล่อยคำตอบที่อ้างชื่อสาขา หรือยืนยันว่ามีของ
@@ -133,12 +197,29 @@ export function verifyCutBranch(
     return { ...r, intent: "product_ask", reply: SPEC_ASK_REPLY, inStock: undefined, branch: undefined };
   }
 
-  const have = Array.from(new Set(rows.filter((x) => x[1] === product).map((x) => x[0])));
   const allBranches = Array.from(new Set(rows.map((x) => x[0])));
+  const named = namedByCustomer(text, history, allBranches);
+
+  // AI อาจเลือกสี/ความจุให้เอง → ยึดตามที่ลูกค้าพิมพ์เท่านั้น
+  let options = narrow(sameModel(names, product), saidInRequest(text, history));
+  if (options.length > 1) {
+    // แจ้งสาขาแล้ว → ให้เลือกเฉพาะแบบที่สาขานั้นมี (เหลือแบบเดียวก็ยังต้องให้ลูกค้ากดเอง)
+    const atNamed = options.filter((n) => rows.some((x) => x[1] === n && named.includes(x[0])));
+    return {
+      ...r,
+      intent: "product_ask",
+      reply: variantAskReply(atNamed.length ? atNamed : options),
+      product: undefined,
+      inStock: undefined,
+      branch: undefined,
+    };
+  }
+  product = options[0] ?? product;
+
+  const have = Array.from(new Set(rows.filter((x) => x[1] === product).map((x) => x[0])));
   const base = { ...r, intent: "cut_branch", product, inStock: undefined, branch: undefined };
   const confirm = (branch: string) => ({ ...base, reply: CUT_BRANCH_REPLY, inStock: true, branch });
 
-  const named = namedByCustomer(text, history, allBranches);
   if (!named.length) {
     return { ...base, reply: `${product} มีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
   }

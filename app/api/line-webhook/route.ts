@@ -9,7 +9,8 @@ import {
 } from "@/lib/bank";
 import { askGemini, type GeminiResult } from "@/lib/gemini";
 import { verifyStock } from "@/lib/stock";
-import { pickedBranchReply, verifyCutBranch } from "@/lib/cut-branch";
+import { pickedBranchReply, variantReply, verifyCutBranch } from "@/lib/cut-branch";
+import { VARIANT_HEAD } from "@/lib/cut-variant";
 import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
 import { priceAnswer } from "@/lib/price-answer";
@@ -386,6 +387,25 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
       pushHistory(userId, "admin", picked.reply);
       const reason = picked.inStock ? "cut_branch" : "out_of_stock";
       await handoff(userId, text, reason, picked.branch, picked.product);
+      return;
+    }
+  }
+
+  // เลือกสี/ความจุที่บอทถามตอนตัดของ (กดการ์ดหรือพิมพ์ตอบ)
+  const lastAsked = [...getHistory(userId)].reverse().find((h) => h.role === "admin")?.text ?? "";
+  if ((text.startsWith("เลือก") && text.includes("\n")) || lastAsked.includes(VARIANT_HEAD)) {
+    const data = await getBotData();
+    const chosen = data ? variantReply(text, getHistory(userId), data.branchStock) : undefined;
+    if (chosen) {
+      console.log(JSON.stringify({ intent: chosen.intent, by: "variant_pick", inStock: chosen.inStock }));
+      const card = cutBranchCard(chosen.reply);
+      await reply(token, userId, card ? "" : chosen.reply, undefined, card);
+      pushHistory(userId, "user", text);
+      pushHistory(userId, "admin", chosen.reply);
+      if (chosen.intent === "cut_branch" && chosen.inStock !== undefined) {
+        const reason = chosen.inStock ? "cut_branch" : "out_of_stock";
+        await handoff(userId, text, reason, chosen.branch, chosen.product);
+      }
       return;
     }
   }
