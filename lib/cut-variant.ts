@@ -13,12 +13,24 @@ export const COLOR_PREFIX = "สี ";
 export const variantPickText = (product: string) => `เลือก\n${product}`;
 
 // ตัว T เป็นรหัสภายใน ไม่แสดงให้ลูกค้า และนับเป็นสินค้าเดียวกับตัวที่ไม่มี T
-export const withoutT = (name: string) => name.replace(/\s+T(?=\s|\(|$)/, "");
+// รวมชื่อที่ต่างกันแค่การพิมพ์ด้วย เช่น "Y05(4+64)" กับ "Y05 (4+64G)"
+export const withoutT = (name: string) =>
+  name
+    .replace(/\s+T(?=\s|\(|$)/, "")
+    .replace(/(\S)\(/g, "$1 (")
+    .replace(/\((\d+\+\d+)\)/g, "($1G)");
 
 const head = (name: string) => beforeColor(name) ?? name;
 export const colorPart = (name: string) =>
-  name.slice(head(name).length).replace(/^[\s)\]-]+/, "").trim();
-const modelKey = (name: string) => `${brandOf(name)}|${parseSpec(head(name)).key}`;
+  name.slice(head(name).length).replace(/^[\s)\]_-]+/, "").trim();
+// brandOf รับเฉพาะคำยี่ห้อ (ส่งชื่อเต็มจะได้ชื่อเต็มกลับมา)
+const brandWord = (name: string) => brandOf(name.trim().split(/[\s(]/)[0]);
+const modelKey = (name: string) => `${brandWord(name)}|${parseSpec(head(name)).key}`;
+// ความจุแบบมีวงเล็บ เช่น "Y05 (4+128G" → ปิดวงเล็บให้ครบ
+const headTitle = (name: string) => {
+  const h = head(name).trim();
+  return h.split("(").length > h.split(")").length ? `${h})` : h;
+};
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 // รุ่นเดียวกันทุกความจุและสี
@@ -110,7 +122,7 @@ const modelTitle = (name: string) =>
 // ชื่อสินค้าที่อยู่ใต้หัวข้อนั้น (หัวข้อเป็นชื่อรุ่น อาจรวมความจุ) · ชื่อตรงมาก่อน
 // หัวข้ออาจเป็นแค่ส่วนต้นร่วมกัน เช่น รุ่นที่มีทั้ง 4G และ 5G
 export function underTitle(names: string[], title: string): string[] {
-  const exact = names.filter((n) => [modelTitle(n), head(n)].some((t) => norm(t) === norm(title)));
+  const exact = names.filter((n) => [modelTitle(n), headTitle(n)].some((t) => norm(t) === norm(title)));
   const key = modelKey(title);
   const longer = names.filter(
     (n) => !exact.includes(n) && `${norm(n)} `.startsWith(`${norm(title)} `) && modelKey(n) === key,
@@ -129,7 +141,7 @@ function commonStart(titles: string[]): string {
 // ยังไม่บอกสีและมีหลายสี → ถามสีก่อน · รู้สีแล้วเหลือหลายความจุ → ถามความจุ
 export function variantAskReply(options: string[]): string {
   const sameHead = new Set(options.map((n) => norm(head(n)))).size === 1;
-  const title = sameHead ? head(options[0]).trim() : commonStart(options.map(modelTitle));
+  const title = sameHead ? headTitle(options[0]) : commonStart(options.map(modelTitle));
   const colors = new Map<string, string>();
   for (const n of options) if (colorPart(n)) colors.set(norm(colorPart(n)), colorPart(n));
   const askColor = colors.size > 1 || (options.length === 1 && colors.size === 1 && sameHead);
