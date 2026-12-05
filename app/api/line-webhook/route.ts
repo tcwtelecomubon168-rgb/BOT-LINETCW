@@ -48,7 +48,9 @@ import {
   shopCodeAsk,
   SHOP_NAME_ASK,
   shopStockMessages,
+  type ShopStock,
 } from "@/lib/shop-stock";
+import { shopStockCards } from "@/lib/shop-card";
 import {
   approvedReply,
   DEALER_ERROR_REPLY,
@@ -245,12 +247,21 @@ async function replyRegister(token: string, userId: string) {
   await reply(token, userId, answer);
 }
 
-async function replyShopMessages(token: string, userId: string, messages: string[]) {
+// พบร้าน → การ์ด (ส่งการ์ดไม่ผ่านจึงส่งเป็นตัวอักษร) · กรณีอื่นเป็นข้อความ
+async function replyShopResult(token: string, userId: string, result: ShopStock) {
+  const texts = () => shopStockMessages(result).map((t) => ({ type: "text" as const, text: t }));
+  const send = (messages: Parameters<typeof lineClient.replyMessage>[0]["messages"]) =>
+    lineClient.replyMessage({ replyToken: token, messages });
   try {
-    await lineClient.replyMessage({
-      replyToken: token,
-      messages: messages.map((t) => ({ type: "text" as const, text: t })),
-    });
+    if (result.status === "ok" && result.items.length) {
+      try {
+        await send(shopStockCards(result.shop, result.items));
+        return;
+      } catch (e) {
+        console.error("shop card failed", String(e));
+      }
+    }
+    await send(texts());
   } catch (e) {
     console.error("reply failed", userId, String(e));
   }
@@ -274,7 +285,8 @@ async function replyShopStock(token: string, userId: string, text: string, name:
   // ชื่อซ้ำ → ถามรหัสร้าน
   const ask =
     result.status === "many" && result.sameName ? shopCodeAsk(name) : undefined;
-  await replyShopMessages(token, userId, ask ? [ask] : shopStockMessages(result));
+  if (ask) await reply(token, userId, ask);
+  else await replyShopResult(token, userId, result);
   pushHistory(userId, "user", text);
   pushHistory(userId, "admin", ask ?? "(ส่งสต๊อกร้าน)");
   return true;
@@ -291,7 +303,8 @@ async function replyShopCode(
   console.log(JSON.stringify({ intent: "shop_stock", byCode: true, status: result?.status ?? "error" }));
   if (!result) return false;
   const wrong = result.status === "none" ? `${picked.ask}\n${SHOP_CODE_WRONG}` : undefined;
-  await replyShopMessages(token, userId, wrong ? [wrong] : shopStockMessages(result));
+  if (wrong) await reply(token, userId, wrong);
+  else await replyShopResult(token, userId, result);
   pushHistory(userId, "user", text);
   pushHistory(userId, "admin", wrong ?? "(ส่งสต๊อกร้าน)");
   return true;
