@@ -27,6 +27,7 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
+import { asksPayChannel, PAY_CHANNEL_REPLY, payChannelCard } from "@/lib/pay-channel";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
@@ -110,7 +111,7 @@ async function reply(
 ) {
   // คำตอบราคา สต๊อก และรายการต่าง ๆ → การ์ด
   if (!card && !imageUrl) {
-    card = priceCard(text) ?? textCard(text);
+    card = priceCard(text) ?? textCard(text) ?? payChannelCard(text);
     if (card) text = "";
   }
   // text ว่าง = ส่งรูปหรือการ์ดอย่างเดียว
@@ -455,6 +456,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await reply(token, userId, card ? "" : payAnswer, undefined, card);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", payAnswer);
+    return;
+  }
+
+  // ขอช่องทางการชำระโดยไม่บอกว่าเรื่องอะไร → การ์ดให้เลือก
+  if (asksPayChannel(text)) {
+    console.log(JSON.stringify({ intent: "bank_account", topic: "pay_channel", by: "code" }));
+    await reply(token, userId, PAY_CHANNEL_REPLY);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", PAY_CHANNEL_REPLY);
     return;
   }
 
