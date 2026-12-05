@@ -16,6 +16,16 @@ export function parseShopStockCommand(text: string): string | undefined {
     .trim();
 }
 
+// พิมพ์รหัสมาพร้อมชื่อร้าน เช่น บ้านมือถือ ANHP · ANHP บ้านมือถือ (มีหรือไม่มี F- ก็ได้)
+// ใช้เมื่อค้นทั้งข้อความแล้วไม่พบเท่านั้น (ชื่อร้านบางร้านอาจลงท้ายด้วยอังกฤษ 4 ตัว)
+export function splitShopCode(text: string) {
+  const t = text.trim();
+  const after = t.match(/^(.+?)(?:\s+|(?<=[ก-๙]))(?:รหัส(?:ร้าน)?\s*)?(?:F\s*-\s*)?([A-Za-z0-9]{4})$/i);
+  const before = t.match(/^(?:รหัส(?:ร้าน)?\s*)?(?:F\s*-\s*)?([A-Za-z0-9]{4})(?:\s+|\s*-\s*)(.+)$/i);
+  const found = after ? [after[1], after[2]] : before ? [before[2], before[1]] : undefined;
+  return found ? { name: found[0].trim(), code: found[1].toUpperCase() } : undefined;
+}
+
 export const SHOP_NAME_ASK = "รบกวนพิมพ์ ขอสต๊อก ตามด้วยชื่อร้านด้วยนะคะ เช่น ขอสต๊อก บ้านมือถือ";
 
 // คำถามรหัสร้านเก็บชื่อร้านไว้ในตัว จึงตอบต่อได้จากประวัติแชท

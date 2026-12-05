@@ -48,6 +48,7 @@ import {
   shopCodeAsk,
   SHOP_NAME_ASK,
   shopStockMessages,
+  splitShopCode,
   type ShopStock,
 } from "@/lib/shop-stock";
 import { shopStockCards } from "@/lib/shop-card";
@@ -275,7 +276,12 @@ async function replyShopStock(token: string, userId: string, text: string, name:
     pushHistory(userId, "admin", SHOP_NAME_ASK);
     return true;
   }
-  const result = await fetchShopStock(name);
+  let result = await fetchShopStock(name);
+  const withCode = result?.status === "none" ? splitShopCode(name) : undefined;
+  if (withCode) {
+    const byCode = await fetchShopStock(withCode.name, withCode.code);
+    if (byCode?.status === "ok") result = byCode;
+  }
   console.log(JSON.stringify({ intent: "shop_stock", status: result?.status ?? "error" }));
   // ดึงไม่ได้ หรือไม่พบร้านแต่ดูเหมือนชื่อสินค้า
   if (!result) return false;
