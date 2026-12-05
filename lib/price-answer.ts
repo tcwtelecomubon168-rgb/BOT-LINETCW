@@ -163,6 +163,10 @@ export function priceAnswer(
   if (lastAdmin?.text.startsWith(SPEC_HEAD)) {
     const names = lastAdmin.text.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
     const asked = price.filter((r) => names.includes(fullName(r).trim()));
+    // พิมพ์ "ตัดสด"/"ราคา" ซ้ำโดยยังไม่เลือก → ถามด้วยรายการเดิม
+    if (asked.length && /ตัดสด|ราคา/.test(text) && !text.replace(FILLER, "").trim()) {
+      return specQuestion(asked, (lastAdmin.text.endsWith(SPEC_ASK_CASH) || text.includes("ตัดสด")) && !wantsRetail);
+    }
     const picked = pickSpec(asked, text);
     if (picked) {
       const cashOnly =

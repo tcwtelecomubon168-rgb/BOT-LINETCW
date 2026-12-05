@@ -7,7 +7,8 @@ const BRAND =
 const CAPACITY = /\d+\s*(?:gb)?\s*[+/]\s*\d+|\d+\s*(?:gb|tb)(?![a-z])/i;
 // คำไทยที่เป็นส่วนของสเปค ไม่นับเป็นคำถาม
 const SPEC_WORDS = /แรม|รอม|ความจุ|สี?(?:ดำ|ขาว|ฟ้า|น้ำเงิน|ม่วง|เขียว|ชมพู|ทอง|เงิน|เทา|ส้ม|แดง|เหลือง|ครีม|น้ำตาล)/g;
-const ADMIN_ASKED = /ไหน|ไหม|อะไร|แจ้งรุ่น|เลือก/;
+// คำถามลงท้าย "คะ" (เช่น "64GB หรือ 128GB คะ 😊") · "นะคะ" เป็นประโยคบอกเล่า
+const ADMIN_ASKED = /ไหน|ไหม|อะไร|แจ้งรุ่น|เลือก|(?<!นะ)คะ[\s?😊🙏]*$/u;
 
 export function isBareProduct(text: string, history: HistoryItem[]): boolean {
   const t = text.trim();
