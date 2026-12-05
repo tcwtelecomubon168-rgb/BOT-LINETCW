@@ -154,6 +154,11 @@ export function priceAnswer(
   const lastAdmin = [...history].reverse().find((h) => h.role === "admin");
   const wantsRetail = /ปลีก/.test(text);
 
+  // กดเลือกรุ่นจากการ์ด: "ราคา <ชื่อเต็ม>" ตรงแถวเดียว (ใช้ได้แม้ประวัติแชทหาย)
+  const tapped = text.match(/^ราคา(ตัดสด)? (.+)$/);
+  const row = tapped && price.find((r) => fullName(r).trim() === tapped[2].trim());
+  if (tapped && row) return priceLine(row, !!tapped[1]);
+
   // ตอบคำถามสเปคที่บอทเพิ่งถาม
   if (lastAdmin?.text.startsWith(SPEC_HEAD)) {
     const names = lastAdmin.text.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2));

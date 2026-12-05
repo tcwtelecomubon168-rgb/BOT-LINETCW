@@ -25,7 +25,7 @@ import { getBotData } from "@/lib/data";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
-import { cashPriceCard } from "@/lib/price-card";
+import { cashPriceCard, priceCard } from "@/lib/price-card";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
@@ -107,6 +107,11 @@ async function reply(
   imageUrl?: string,
   card?: messagingApi.FlexMessage,
 ) {
+  // คำตอบราคา → การ์ด
+  if (!card && !imageUrl) {
+    card = priceCard(text);
+    if (card) text = "";
+  }
   // text ว่าง = ส่งรูปหรือการ์ดอย่างเดียว
   const messages: Parameters<typeof lineClient.replyMessage>[0]["messages"] = text
     ? [{ type: "text", text }]
