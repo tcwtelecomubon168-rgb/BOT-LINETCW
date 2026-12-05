@@ -78,6 +78,28 @@ function acceptedOffer(text: string, history: HistoryItem[], rows: Row[]) {
   return found && { branch: found[0], product: found[1] };
 }
 
+// กดเลือกสาขาจากการ์ด: ข้อความมีทั้งสาขาและสินค้า จึงไม่ต้องใช้ประวัติแชทหรือ AI
+export const branchPickText = (branch: string, product: string) =>
+  `ตัดของสาขา ${branch}\n${product}`;
+
+const PICK = /^ตัดของสาขา (.+)\n(.+)$/;
+
+// undefined = ไม่ใช่ข้อความจากการ์ด หรือไม่มีสาขาใดมีของแล้ว (ให้เข้าขั้นตอนปกติ)
+export function pickedBranchReply(text: string, rows: Row[]): GeminiResult | undefined {
+  const m = text.match(PICK);
+  if (!m) return undefined;
+  const [, branch, product] = m;
+  const have = Array.from(new Set(rows.filter((x) => x[1] === product).map((x) => x[0])));
+  if (!have.length) return undefined;
+  const base = { intent: "cut_branch" as const, product, branch };
+  if (have.includes(branch)) return { ...base, reply: CUT_BRANCH_REPLY, inStock: true };
+  return {
+    ...base,
+    reply: `สาขา ${branch} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
+    inStock: false,
+  };
+}
+
 export function verifyCutBranch(
   r: GeminiResult,
   text: string,

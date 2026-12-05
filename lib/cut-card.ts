@@ -1,20 +1,27 @@
 // คำตอบตัดของสาขาที่มีรายชื่อสาขา → การ์ด (Flex)
 // อ่านจากข้อความที่ lib/cut-branch.ts เขียน (ประวัติแชทยังเก็บเป็นข้อความเดิม) · ไม่ตรงรูปแบบ = ส่งข้อความ
 import type { messagingApi } from "@line/bot-sdk";
+import { branchPickText } from "./cut-branch";
 
 const GREEN = "#1B7F3B";
 
 const LIST = /^(?:สาขา (.+?) ตอนนี้ไม่มี (.+) ค่ะ\nมีที่สาขา|(.+) มีที่สาขา)\n((?:- .+\n)+)(.+)$/;
 const ONLY_ONE = /^(.+) จากสาขาที่คุณลูกค้าแจ้ง มีเฉพาะสาขา (.+) ค่ะ\n(.+)$/;
 
-const branchRow = (name: string): messagingApi.FlexComponent => ({
+// กดทั้งแถบ = ส่งข้อความเลือกสาขานั้น
+const branchRow = (name: string, product: string): messagingApi.FlexComponent => ({
   type: "box",
-  layout: "vertical",
+  layout: "horizontal",
   backgroundColor: "#E8F3EC",
   cornerRadius: "6px",
-  paddingAll: "10px",
+  paddingAll: "12px",
   margin: "sm",
-  contents: [{ type: "text", text: name, size: "md", color: "#222222", wrap: true }],
+  spacing: "sm",
+  action: { type: "message", text: branchPickText(name, product).slice(0, 300) },
+  contents: [
+    { type: "text", text: name, size: "md", color: "#222222", wrap: true, flex: 1 },
+    { type: "text", text: "เลือก ›", size: "sm", weight: "bold", color: GREEN, flex: 0, gravity: "center" },
+  ],
 });
 
 export function cutBranchCard(reply: string): messagingApi.FlexMessage | undefined {
@@ -55,7 +62,7 @@ export function cutBranchCard(reply: string): messagingApi.FlexMessage | undefin
             ? [{ type: "text" as const, text: `สาขา ${missing} ตอนนี้ไม่มีค่ะ`, size: "sm" as const, color: "#C62828", wrap: true }]
             : []),
           { type: "text", text: title, size: "sm", color: "#888888", margin: missing ? "md" : "none" },
-          ...branches.map(branchRow),
+          ...branches.map((b) => branchRow(b, product)),
           { type: "separator", margin: "lg" },
           { type: "text", text: question, size: "sm", weight: "bold", wrap: true, margin: "md" },
         ],

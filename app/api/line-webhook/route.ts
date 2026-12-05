@@ -9,7 +9,7 @@ import {
 } from "@/lib/bank";
 import { askGemini, type GeminiResult } from "@/lib/gemini";
 import { verifyStock } from "@/lib/stock";
-import { verifyCutBranch } from "@/lib/cut-branch";
+import { pickedBranchReply, verifyCutBranch } from "@/lib/cut-branch";
 import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
 import { priceAnswer } from "@/lib/price-answer";
@@ -373,6 +373,22 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
 
   const shopPick = parseShopCodeReply(text, getHistory(userId));
   if (shopPick && (await replyShopCode(token, userId, text, shopPick))) return;
+
+  // กดเลือกสาขาจากการ์ดตัดของ → ตรวจกับชีทแล้วส่งเรื่องให้เจ้าหน้าที่
+  if (text.startsWith("ตัดของสาขา ") && text.includes("\n")) {
+    const data = await getBotData();
+    const picked = data ? pickedBranchReply(text, data.branchStock) : undefined;
+    if (picked) {
+      console.log(JSON.stringify({ intent: "cut_branch", by: "card", inStock: picked.inStock }));
+      const card = cutBranchCard(picked.reply);
+      await reply(token, userId, card ? "" : picked.reply, undefined, card);
+      pushHistory(userId, "user", text);
+      pushHistory(userId, "admin", picked.reply);
+      const reason = picked.inStock ? "cut_branch" : "out_of_stock";
+      await handoff(userId, text, reason, picked.branch, picked.product);
+      return;
+    }
+  }
 
   // แจ้งเครื่องหาย → ขั้นตอนเร่งด่วน + แจ้งเจ้าหน้าที่ (ต้องอยู่ก่อนกฎเรื่องผ่อน)
   if (isLostDevice(text)) {
