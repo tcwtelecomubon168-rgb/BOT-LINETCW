@@ -10,6 +10,7 @@ import {
 import { askGemini, type GeminiResult } from "@/lib/gemini";
 import { verifyStock } from "@/lib/stock";
 import { verifyCutBranch } from "@/lib/cut-branch";
+import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
 import { priceAnswer } from "@/lib/price-answer";
 import { PRICE_LIST_REPLY } from "@/lib/constants";
@@ -591,7 +592,8 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // reply ว่าง (intent other หรือ error) → ไม่ส่งอะไร
   if (r.reply) {
     const qr = r.sendFinanceQr ? `${baseUrl}${FINANCE_QR_PATH}` : undefined;
-    await reply(token, userId, r.reply, qr);
+    const card = qr ? undefined : cutBranchCard(r.reply);
+    await reply(token, userId, card ? "" : r.reply, qr, card);
   }
   pushHistory(userId, "user", text);
   if (r.reply) pushHistory(userId, "admin", r.reply);
