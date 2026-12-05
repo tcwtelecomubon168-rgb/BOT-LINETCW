@@ -27,6 +27,13 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
+import {
+  hasRecentPhoto,
+  LOCK_DELAY_PHOTO_ASK,
+  LOCK_DELAY_REPLY,
+  notePhoto,
+  reportsLockDelay,
+} from "@/lib/lock-delay";
 import { asksPayChannel, PAY_CHANNEL_REPLY, payChannelCard } from "@/lib/pay-channel";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
@@ -367,6 +374,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
 
   // รูป/สติกเกอร์/วิดีโอ/ไฟล์/เสียง/ตำแหน่ง → ไม่ตอบ ไม่แจ้ง
   if (ev.message.type !== "text") {
+    if (ev.message.type === "image") notePhoto(userId); // ใช้กับแจ้งค้าง/ล็อคนาน
     // รูป: จำแค่ messageId เผื่อมีคำว่า "ตัดสด" ตามมา (ต้องจำก่อน await ใด ๆ)
     if (ev.message.type === "image" && imagePriceEnabled(userId)) {
       rememberImage(userId, ev.message.id);
@@ -434,6 +442,17 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     pushHistory(userId, "admin", LOST_NOTE);
     // ตัดเลขยาว (เช่น IMEI) ก่อนส่งเข้ากลุ่มและบันทึกลงชีท
     await handoff(userId, stripLongNumbers(text), "lost_device");
+    return;
+  }
+
+  // ค้าง/ล็อคเครื่องนานเกิน 15 นาที + ส่งรูปหน้าจอแล้ว → ส่งลิงก์กลุ่มติดตามเคส
+  if (reportsLockDelay(text)) {
+    const photo = hasRecentPhoto(userId);
+    console.log(JSON.stringify({ intent: "app_issue", topic: "lock_delay", by: "code", photo }));
+    const answer = photo ? LOCK_DELAY_REPLY : LOCK_DELAY_PHOTO_ASK;
+    await reply(token, userId, answer);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", answer);
     return;
   }
 
