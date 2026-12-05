@@ -23,6 +23,7 @@ import { getBotData } from "@/lib/data";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
+import { cashPriceCard } from "@/lib/price-card";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
@@ -175,7 +176,9 @@ async function replyFromImage(token: string, userId: string, text: string, image
     ? `จากรูป: ${row[1]} ราคาตัดสด ${row[2]} บาท ค่ะ 😊
 ${note}`
     : CASH_PRICE_ASK_REPLY;
-  await reply(token, userId, answer);
+  // พบราคา → ส่งเป็นการ์ด (ข้อความ answer ใช้เก็บในประวัติแชท)
+  if (row) await reply(token, userId, "", undefined, cashPriceCard(row[0], row[1], row[2], note));
+  else await reply(token, userId, answer);
   // ใส่ชื่อรุ่นในประวัติ เพื่อให้คำถามต่อเนื่องรู้ว่าคุยรุ่นไหน
   pushHistory(userId, "user", row ? `ตัดสด ${row[1]}` : text);
   pushHistory(userId, "admin", answer);
