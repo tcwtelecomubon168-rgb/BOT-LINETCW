@@ -1,7 +1,41 @@
 // ลูกค้าแจ้งว่าค้าง/ล็อคเครื่องนานเกิน 15 นาที → ส่งลิงก์กลุ่มติดตามเคส (ข้อความและลิงก์ร้านเป็นผู้กำหนด)
-export const LOCK_DELAY_REPLY = `ติดตามเคสที่ใช้เวลาล็อคนานเกิน 15 นาที
+import type { messagingApi } from "@line/bot-sdk";
 
-https://line.me/ti/g2/jhw6zRYnDQCIaVXS4-VT_4em4NAX4jPuSqlO0Q?utm_source=invitation&utm_medium=link_copy&utm_campaign=default`;
+const TITLE = "ติดตามเคสที่ใช้เวลาล็อคนานเกิน 15 นาที S-phone";
+const GROUP_URL =
+  "https://line.me/ti/g2/jhw6zRYnDQCIaVXS4-VT_4em4NAX4jPuSqlO0Q?utm_source=invitation&utm_medium=link_copy&utm_campaign=default";
+
+// ข้อความแบบตัวอักษร ใช้บันทึกประวัติแชท
+export const LOCK_DELAY_REPLY = `${TITLE}\n\n${GROUP_URL}`;
+
+export function lockDelayCard(): messagingApi.FlexMessage {
+  return {
+    type: "flex",
+    altText: TITLE,
+    contents: {
+      type: "bubble",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#1B7F3B",
+        paddingAll: "16px",
+        contents: [{ type: "text", text: TITLE, color: "#FFFFFF", weight: "bold", size: "lg", wrap: true }],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#1B7F3B",
+            action: { type: "uri", label: "เข้ากลุ่มติดตามเคส", uri: GROUP_URL },
+          },
+        ],
+      },
+    },
+  };
+}
 
 export const LOCK_DELAY_PHOTO_ASK = "รบกวนส่งรูปหน้าจอที่ค้างมาด้วยนะคะ แล้วพิมพ์แจ้งอีกครั้งค่ะ";
 

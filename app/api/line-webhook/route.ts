@@ -31,6 +31,7 @@ import {
   hasRecentPhoto,
   LOCK_DELAY_PHOTO_ASK,
   LOCK_DELAY_REPLY,
+  lockDelayCard,
   notePhoto,
   reportsLockDelay,
 } from "@/lib/lock-delay";
@@ -450,7 +451,8 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     const photo = hasRecentPhoto(userId);
     console.log(JSON.stringify({ intent: "app_issue", topic: "lock_delay", by: "code", photo }));
     const answer = photo ? LOCK_DELAY_REPLY : LOCK_DELAY_PHOTO_ASK;
-    await reply(token, userId, answer);
+    if (photo) await reply(token, userId, "", undefined, lockDelayCard());
+    else await reply(token, userId, answer);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", answer);
     return;
