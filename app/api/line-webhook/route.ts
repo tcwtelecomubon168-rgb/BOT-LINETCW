@@ -26,6 +26,7 @@ import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { cashPriceCard, priceCard } from "@/lib/price-card";
+import { textCard } from "@/lib/text-cards";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
@@ -54,7 +55,7 @@ import {
   splitShopCode,
   type ShopStock,
 } from "@/lib/shop-stock";
-import { shopStockCards } from "@/lib/shop-card";
+import { shopPickCard, shopStockCards } from "@/lib/shop-card";
 import {
   approvedReply,
   DEALER_ERROR_REPLY,
@@ -107,9 +108,9 @@ async function reply(
   imageUrl?: string,
   card?: messagingApi.FlexMessage,
 ) {
-  // คำตอบราคา → การ์ด
+  // คำตอบราคา สต๊อก และรายการต่าง ๆ → การ์ด
   if (!card && !imageUrl) {
-    card = priceCard(text);
+    card = priceCard(text) ?? textCard(text);
     if (card) text = "";
   }
   // text ว่าง = ส่งรูปหรือการ์ดอย่างเดียว
@@ -267,6 +268,15 @@ async function replyShopResult(token: string, userId: string, result: ShopStock)
     if (result.status === "ok" && result.items.length) {
       try {
         await send(shopStockCards(result.shop, result.items, result.code));
+        return;
+      } catch (e) {
+        console.error("shop card failed", String(e));
+      }
+    }
+    // หลายร้าน → การ์ดให้กดเลือกร้าน
+    if (result.status === "many" && result.shops.length) {
+      try {
+        await send([shopPickCard(result.shops)]);
         return;
       } catch (e) {
         console.error("shop card failed", String(e));

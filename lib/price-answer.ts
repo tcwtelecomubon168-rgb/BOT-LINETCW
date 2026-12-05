@@ -156,7 +156,8 @@ export function priceAnswer(
 
   // กดเลือกรุ่นจากการ์ด: "ราคา <ชื่อเต็ม>" ตรงแถวเดียว (ใช้ได้แม้ประวัติแชทหาย)
   const tapped = text.match(/^ราคา(ตัดสด)? (.+)$/);
-  const row = tapped && price.find((r) => fullName(r).trim() === tapped[2].trim());
+  const row =
+    tapped && price.find((r) => [fullName(r).trim(), r[1].trim()].includes(tapped[2].trim()));
   if (tapped && row) return priceLine(row, !!tapped[1]);
 
   // ตอบคำถามสเปคที่บอทเพิ่งถาม

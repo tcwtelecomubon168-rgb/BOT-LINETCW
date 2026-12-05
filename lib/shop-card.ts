@@ -105,3 +105,48 @@ export function shopStockCards(
 
   return flexPages(`สต๊อกร้าน ${shop} รวม ${total} เครื่อง`, bubbles).slice(0, MAX_CARDS);
 }
+
+// พบหลายร้าน → กดเลือกร้าน (ส่งชื่อเต็มพร้อมรหัส จึงตรงร้านเดียว)
+export function shopPickCard(shops: string[]): messagingApi.FlexMessage {
+  const rows = shops.slice(0, 10).map((full): messagingApi.FlexComponent => {
+    const code = full.match(/^F-([A-Za-z0-9]+)-/)?.[1];
+    return {
+      type: "box",
+      layout: "horizontal",
+      backgroundColor: "#E8F3EC",
+      cornerRadius: "6px",
+      paddingAll: "12px",
+      margin: "sm",
+      spacing: "sm",
+      action: { type: "message", text: `ขอสต๊อก ${full}`.slice(0, 300) },
+      contents: [
+        {
+          type: "box",
+          layout: "vertical",
+          flex: 1,
+          contents: [
+            { type: "text", text: full.replace(/^F-[A-Za-z0-9]+-/, ""), size: "md", color: "#222222", wrap: true },
+            ...(code ? [{ type: "text" as const, text: `รหัส F-${code}`, size: "xs" as const, color: "#888888" }] : []),
+          ],
+        },
+        { type: "text", text: "เลือก ›", size: "sm", weight: "bold", color: GREEN, flex: 0, gravity: "center" },
+      ],
+    };
+  });
+  return {
+    type: "flex",
+    altText: "พบหลายร้านค่ะ กดเลือกร้านที่ต้องการดูสต๊อก",
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: GREEN,
+        paddingAll: "14px",
+        contents: [{ type: "text", text: "พบหลายร้านค่ะ", color: "#FFFFFF", weight: "bold", size: "lg" }],
+      },
+      body: { type: "box", layout: "vertical", paddingAll: "14px", contents: rows },
+    },
+  };
+}
