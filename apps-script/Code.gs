@@ -208,7 +208,7 @@ function partialShops_(all, name) {
   return found;
 }
 
-// ส่งเฉพาะชื่อสินค้ากับจำนวนของร้านเดียว · ห้ามส่ง IMEI/Serial ออกไป
+// ส่งชื่อสินค้า จำนวน และเลขเครื่องเต็มของร้านเดียว (ร้านกำหนดให้ทุกคนที่ขอเห็นได้)
 // ชื่อร้านซ้ำกันแยกด้วยรหัส (ส่วน XXXX ใน F-XXXX-ชื่อร้าน)
 function shopCode_(s) {
   const m = trim_(s).match(/^F-([A-Za-z0-9]+)/);
@@ -250,6 +250,7 @@ function shopStock_(name, code) {
   }
 
   const counts = {};
+  const devices = {};
   const seen = {};
   for (let r = 1; r < grid.length; r++) {
     if (trim_(grid[r][s]) !== found[0]) continue;
@@ -259,6 +260,7 @@ function shopStock_(name, code) {
     if (device.length >= 10) { // เลขเครื่องเดียวกันถูกวางซ้ำ นับครั้งเดียว
       if (seen[device]) continue;
       seen[device] = true;
+      (devices[product] = devices[product] || []).push(device);
     }
     counts[product] = (counts[product] || 0) + 1;
   }
@@ -267,6 +269,7 @@ function shopStock_(name, code) {
     shop: shopLabel_(found[0]),
     code: shopCode_(found[0]),
     items: Object.keys(counts).sort().map(function (k) { return [k, counts[k]]; }),
+    devices: devices,
   };
 }
 

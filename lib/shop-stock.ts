@@ -1,5 +1,5 @@
 // ร้านตัวแทนพิมพ์ "ขอสต๊อก ชื่อร้าน" → ดึงสต๊อกของร้านนั้นจากแท็บ "รหัส IMEI" (Apps Script)
-// ร้านกำหนด: ใครพิมพ์ก็ขอได้ · จึงส่งแค่ชื่อสินค้าและจำนวน ห้ามส่ง IMEI/Serial
+// ร้านกำหนด: ใครพิมพ์ก็ขอได้ และเห็นเลข IMEI/Serial เต็ม · เลขเครื่องห้ามลง log หรือประวัติแชท
 import type { HistoryItem } from "./history";
 
 const TIMEOUT_MS = 20_000;
@@ -44,8 +44,10 @@ export function parseShopCodeReply(text: string, history: HistoryItem[]) {
   return code ? { name, code: code.toUpperCase(), ask: lastAdmin.split("\n")[0] } : undefined;
 }
 
+export type Devices = Record<string, string[]>; // ชื่อสินค้า → เลขเครื่อง
+
 export type ShopStock =
-  | { status: "ok"; shop: string; code?: string; items: [string, number][] }
+  | { status: "ok"; shop: string; code?: string; items: [string, number][]; devices?: Devices }
   | { status: "many"; shops: string[]; count: number; sameName?: boolean }
   | { status: "none" };
 
@@ -86,7 +88,10 @@ export function shopStockMessages(result: ShopStock): string[] {
   const lines = [
     `สต๊อกร้าน ${result.shop}`,
     ...(result.code ? [`รหัสร้าน F-${result.code}`] : []),
-    ...result.items.map(([product, q]) => `- ${product} : ${q}`),
+    ...result.items.flatMap(([product, q]) => [
+      `- ${product} : ${q}`,
+      ...(result.devices?.[product] ?? []).map((d) => `   ${d}`),
+    ]),
     `รวม ${total} เครื่องค่ะ`,
   ];
   const out: string[] = [""];
@@ -95,5 +100,8 @@ export function shopStockMessages(result: ShopStock): string[] {
     if (last && last.length + line.length + 1 > MAX_LEN) out.push(line);
     else out[out.length - 1] = last ? `${last}\n${line}` : line;
   }
-  return out.slice(0, MAX_MESSAGES);
+  if (out.length <= MAX_MESSAGES) return out;
+  const cut = out.slice(0, MAX_MESSAGES);
+  cut[MAX_MESSAGES - 1] += "\n(รายการเยอะเกิน แสดงได้ไม่ครบค่ะ)";
+  return cut;
 }

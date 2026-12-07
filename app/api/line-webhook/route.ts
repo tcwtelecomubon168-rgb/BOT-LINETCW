@@ -287,8 +287,11 @@ async function replyShopResult(token: string, userId: string, result: ShopStock)
   try {
     if (result.status === "ok" && result.items.length) {
       try {
-        await send(shopStockCards(result.shop, result.items, result.code));
-        return;
+        const cards = shopStockCards(result.shop, result.items, result.code, result.devices);
+        if (cards.length) {
+          await send(cards);
+          return;
+        }
       } catch (e) {
         console.error("shop card failed", String(e));
       }
