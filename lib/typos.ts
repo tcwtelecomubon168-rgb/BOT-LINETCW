@@ -38,5 +38,13 @@ const FIXES: [RegExp, string][] = [
   [/(?<![a-z])(?:infinik|infinex)(?![a-z])/gi, "infinix"],
 ];
 
+// ทั้งข้อความมีแค่ "สด" (อาจมีเลข IMEI / คำถามราคา / คำลงท้าย) = "ตัดสด"
+// คำอื่นที่มี "สด" ปนในประโยคไม่แตะ
+const NUMBERS = /\d(?:[ -]?\d){14}(?:\/\d{1,2})?|imei\s*[12]?|อีมี่?|[:：.?!]/gi;
+const ONLY_CASH =
+  /^(?:ขอ)?(?:ราคา)?(?:ซื้อ|จ่าย|เอา)?(?:ราคา|เงิน)?สด(?:หน้าร้าน|เท่าไหร่|เท่าไร|กี่บาท|ค่ะ|คะ|ครับ|คับ|จ้า|จ้ะ|จ๊ะ|ฮะ|นะ|หน่อย)*$/;
+const cashWord = (text: string) =>
+  ONLY_CASH.test(text.replace(NUMBERS, " ").replace(/\s+/g, "")) ? text.replace(/(?:เงิน)?สด/, "ตัดสด") : text;
+
 export const fixTypos = (text: string): string =>
-  FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
+  cashWord(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text));

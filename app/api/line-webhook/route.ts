@@ -177,6 +177,11 @@ async function replyFromImage(token: string, userId: string, text: string, image
     return;
   }
   const label = await readBoxLabel(images, !!data.tacs?.length);
+  // รูปมีแต่เลข IMEI → ตอบแบบเดียวกับพิมพ์เลขมา (ถามความจุให้ถ้ามีหลายความจุ)
+  if (label?.tacs?.length && !label.model && !label.model_code && !label.sku && !label.storage_gb) {
+    await replyFromCode(token, userId, { tacs: label.tacs });
+    return;
+  }
   const found = label ? findBoxPrice(data, label) : undefined;
   const row = found?.row;
   console.log(

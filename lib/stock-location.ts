@@ -67,15 +67,19 @@ const THAI_COLORS: Record<string, string[]> = {
   น้ำเงิน: ["blue", "navy", "ultramarine", "marine"],
   น้ำตาล: ["brown"],
   กรม: ["navy", "blue"],
-  ดำ: ["black", "midnight", "charcoal", "graphite"],
+  ดำ: ["black", "midnight", "charcoal", "graphite", "night sky", "night pulse"],
   ขาว: ["white", "starlight", "snow"],
   ฟ้า: ["blue", "cyan", "teal", "glacier", "ultramarine", "marine"],
   ม่วง: ["purple", "violet", "lavender", "lilac"],
-  เขียว: ["green", "teal", "sage", "mint", "lime", "pistachio"],
+  เขียว: ["green", "teal", "sage", "mint", "lime", "pistachio", "forest owl"],
   ชมพู: ["pink", "blush", "coral", "peach"],
   ทอง: ["gold", "desert"],
   เงิน: ["silver", "sliver", "platinum"],
-  เทา: ["gray", "grey", "graphite", "charcoal"],
+  // ระบุชื่อเต็มของไทเทเนียม เพราะ Black/Desert Titanium ไม่ใช่สีเทา
+  เทา: [
+    "gray", "grey", "graphite", "charcoal",
+    "shine titanium", "polaris titanium", "lunar titanium", "mist titanium", "suit titanium", "storm titanium",
+  ],
   ส้ม: ["orange", "coral", "peach"],
   แดง: ["red", "burgundy"],
   เหลือง: ["yellow"],
@@ -103,8 +107,10 @@ export function wantedColor(text: string, product = ""): WantedColor | undefined
 const hasColor = (name: string, wanted: WantedColor) => {
   // "Midnight Grey/Blue" ไม่ใช่สีดำ
   const color = colorOf(name).toLowerCase().replace(/midnight(?=\s+(grey|gray|blue))/, "");
-  return wanted.words.some((w) => color.includes(w));
+  return wanted.words.some((w) => color.includes(w)) || EXACT_COLORS[color] === wanted.label;
 };
+// ชื่อสีที่ต้องตรงทั้งชื่อ (ถ้าอยู่ในชื่อยาวกว่านี้อาจเป็นสีอื่น เช่น "Matte Blue")
+const EXACT_COLORS: Record<string, string> = { matte: "ดำ", titanium: "เทา" };
 
 // ไม่มีในคลัง แต่มีที่สาขา → บอกสาขาและสีที่มี
 export function branchLines(data: BotData, names: string[]): string | undefined {
