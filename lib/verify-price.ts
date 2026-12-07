@@ -55,6 +55,11 @@ export function verifyPrice(r: GeminiResult, price: PriceRow[]): GeminiResult {
   let fixed = 0;
   let previous = ""; // บรรทัดก่อนหน้า เผื่อชื่อรุ่นอยู่คนละบรรทัดกับราคา
   const lines = r.reply.split("\n").map((line) => {
+    // AI เว้นตัวเลขราคาไว้ เช่น "ราคาตัดสด บาท" → ห้ามส่ง
+    if (/(?:ตัดสด|ปลีก)\s*[:=]?\s*(?:-\s*)?บาท/.test(line)) {
+      blocked = true;
+      return line;
+    }
     const amounts = Array.from(line.matchAll(AMOUNT));
     // บรรทัดที่ไม่ได้พูดถึงราคา (ไม่มีคำว่า ราคา/ตัดสด/ปลีก/บาท) ไม่ต้องตรวจ
     if (!amounts.length || !/ราคา|ตัดสด|ปลีก|บาท/.test(line)) {

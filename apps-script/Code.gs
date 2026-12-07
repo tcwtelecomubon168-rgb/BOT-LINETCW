@@ -486,7 +486,16 @@ function parseFaq_(grid, problems) {
 function parsePrice_(grid, problems) {
   if (!grid || !grid.length) return [];
   const name = SHEET_NAMES.price;
-  const head = grid[0].map(trim_);
+  // เหนือตารางอาจมีหัวใบราคา (ชื่อบริษัท ที่อยู่) → หาแถวหัวตารางใน 20 แถวแรก
+  let top = 0;
+  for (let r = 0; r < Math.min(grid.length, 20); r++) {
+    const cells = grid[r].map(trim_);
+    if (cells.indexOf('รุ่น') >= 0 && cells.indexOf('ราคาตัดสด') >= 0) {
+      top = r;
+      break;
+    }
+  }
+  const head = grid[top].map(trim_);
   const blocks = [];
   head.forEach(function (h, j) {
     if (h !== 'รุ่น') return;
@@ -510,7 +519,7 @@ function parsePrice_(grid, problems) {
   }
   const brands = blocks.map(function () { return ''; });
   const out = [];
-  for (let r = 1; r < grid.length; r++) {
+  for (let r = top + 1; r < grid.length; r++) {
     blocks.forEach(function (b, i) {
       const model = trim_(grid[r][b.m]);
       if (!model) return;
