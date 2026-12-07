@@ -35,7 +35,7 @@ import {
   notePhoto,
   reportsLockDelay,
 } from "@/lib/lock-delay";
-import { asksPayChannel, PAY_CHANNEL_REPLY, payChannelCard } from "@/lib/pay-channel";
+import { asksPayChannel, PAY_CHANNEL_REPLY, payChannelCard, withCashAccount } from "@/lib/pay-channel";
 import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
@@ -121,6 +121,11 @@ async function reply(
   if (!card && !imageUrl) {
     card = priceCard(text) ?? textCard(text) ?? payChannelCard(text);
     if (card) text = "";
+  }
+  // การ์ดราคาตัดสด → ต่อท้ายเลขบัญชีรับโอนจากชีท FAQ
+  if (card) {
+    const data = await getBotData();
+    if (data) card = withCashAccount(card, bankReply(data.faq, "cash"));
   }
   // text ว่าง = ส่งรูปหรือการ์ดอย่างเดียว
   const messages: Parameters<typeof lineClient.replyMessage>[0]["messages"] = text

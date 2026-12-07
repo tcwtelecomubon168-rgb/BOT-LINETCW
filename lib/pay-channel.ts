@@ -64,7 +64,7 @@ const line = (value: string, style: Partial<messagingApi.FlexText> = {}): messag
   ...style,
 });
 
-function bankAccountCard(reply: string): messagingApi.FlexMessage | undefined {
+function parseAccount(reply: string) {
   const lines = reply.split("\n").map((l) => l.trim()).filter(Boolean);
   const number = lines.map((l) => l.match(/^เลข(?:ที่)?บัญชี\s*[:：]?\s*(\d[\d -]{7,}\d)$/)?.[1]).find(Boolean);
   const owner = lines.map((l) => l.match(/^ชื่อบัญชี\s*[:：]?\s*(.+)$/)?.[1]).find(Boolean);
@@ -72,6 +72,47 @@ function bankAccountCard(reply: string): messagingApi.FlexMessage | undefined {
   if (!number || !owner || !bank) return undefined;
   // บรรทัดอื่นในคำตอบ (เช่น หัวข้อ หมายเหตุ) แสดงครบ ไม่ตัดทิ้ง
   const others = lines.filter((l) => l !== bank && !l.includes(number) && !l.startsWith("ชื่อบัญชี"));
+  return { bank, number, owner, others };
+}
+
+const copyButton = (number: string) =>
+  button({ type: "clipboard", label: "คัดลอกเลขบัญชี", clipboardText: number.replace(/[ -]/g, "") });
+
+// ต่อท้ายการ์ดราคาตัดสดด้วยบัญชีรับโอน (จากชีท FAQ) · ไม่ใช่การ์ดราคาตัดสด หรืออ่านบัญชีไม่ครบ = คงเดิม
+export function withCashAccount(card: messagingApi.FlexMessage, cashReply: string): messagingApi.FlexMessage {
+  const flex = card.contents;
+  const bubbles = flex.type === "carousel" ? flex.contents : [flex];
+  const last = bubbles[bubbles.length - 1];
+  const title = last.header?.contents[0];
+  const account = parseAccount(cashReply);
+  if (!account || !last.body || title?.type !== "text" || title.text !== "ราคาตัดสด") return card;
+
+  const added: messagingApi.FlexBubble = {
+    ...last,
+    body: {
+      ...last.body,
+      contents: [
+        ...last.body.contents,
+        { type: "separator", margin: "lg" },
+        line("โอนเงินตัดสด", { size: "sm", color: "#888888", margin: "lg" }),
+        line(account.bank, { size: "sm", weight: "bold" }),
+        line(account.number, { size: "xl", weight: "bold", color: GREEN }),
+        line(account.owner, { size: "sm" }),
+      ],
+    },
+    footer: { type: "box", layout: "vertical", contents: [copyButton(account.number)] },
+  };
+  return {
+    ...card,
+    contents:
+      flex.type === "carousel" ? { ...flex, contents: [...bubbles.slice(0, -1), added] } : added,
+  };
+}
+
+function bankAccountCard(reply: string): messagingApi.FlexMessage | undefined {
+  const account = parseAccount(reply);
+  if (!account) return undefined;
+  const { bank, number, owner, others } = account;
 
   return card(
     reply,
@@ -83,7 +124,7 @@ function bankAccountCard(reply: string): messagingApi.FlexMessage | undefined {
       line("ชื่อบัญชี", { size: "sm", color: "#888888", margin: "md" }),
       line(owner),
     ],
-    [button({ type: "clipboard", label: "คัดลอกเลขบัญชี", clipboardText: number.replace(/[ -]/g, "") })],
+    [copyButton(number)],
   );
 }
 
