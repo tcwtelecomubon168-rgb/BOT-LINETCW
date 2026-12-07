@@ -18,7 +18,7 @@ const BRANDS: Brand[] = [
   { name: /oppo/i, main: "#0B7A3B", light: "#E6F3EB" },
   { name: /vivo|iqoo/i, main: "#415FFF", light: "#ECEFFF" },
   { name: /realme/i, main: "#8F6B00", light: "#FFF6D6", head: { bg: "#FFC915", text: "#1D1D1F" } },
-  { name: /xiaomi|redmi|poco/i, main: "#E85F00", light: "#FFF0E5" },
+  { name: /xiaomi|redmi|poco|^mi$/i, main: "#E85F00", light: "#FFF0E5" },
   { name: /huawei/i, main: "#C7000B", light: "#FBE9EA" },
   { name: /oneplus/i, main: "#EB0028", light: "#FDE8EB" },
   { name: /zte/i, main: "#007FC4", light: "#E3F3FC" },

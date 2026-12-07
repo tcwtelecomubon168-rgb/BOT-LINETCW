@@ -16,8 +16,11 @@ export function groupStock(items: [string, number][]): ShopModel[] {
     // ไม่มีความจุ (ปุ่มกด) → สีอยู่หลังขนาดจอ เช่น G6 4G 2.4" BLACK
     const head = (beforeColor(clean) ?? clean.match(/^.*?\d(?:\.\d+)?"/)?.[0] ?? clean).trim();
     const color = clean.slice(head.length).replace(/^[\s,)\-]+/, "").trim();
-    const brand = head.split(" ")[0].toUpperCase();
-    let model = head.slice(brand.length).trim() || head;
+    const first = head.split(" ")[0];
+    // REDMI / Xiaomi / POCO รวมอยู่ใต้หัวยี่ห้อ "Mi" · ชื่อรุ่นยังคง REDMI/POCO ไว้ให้รู้ว่ารุ่นไหน
+    const isMi = /^(redmi|xiaomi|poco)$/i.test(first);
+    const brand = isMi ? "Mi" : first.toUpperCase();
+    let model = (isMi && !/^xiaomi$/i.test(first) ? head : head.slice(first.length).trim()) || head;
     // ตัดชื่อกลางวงเล็บ เช่น "(3+64" → ปิดวงเล็บให้ครบ
     if (model.split("(").length > model.split(")").length) model += ")";
     const key = `${brand}|${model.toLowerCase().replace(/\s+/g, "")}`;
