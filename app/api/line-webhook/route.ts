@@ -13,6 +13,7 @@ import { cutRequest, pickedBranchReply, variantReply, verifyCutBranch } from "@/
 import { VARIANT_HEAD } from "@/lib/cut-variant";
 import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
+import { fixTypos } from "@/lib/typos";
 import { priceAnswer } from "@/lib/price-answer";
 import { PRICE_LIST_REPLY } from "@/lib/constants";
 import { asksPriceList } from "@/lib/price-list";
@@ -390,7 +391,8 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     return;
   }
 
-  const text = ev.message.text;
+  // สะกดผิดที่พบบ่อย → คำมาตรฐาน (เช่น "ตัดสต" → "ตัดสด") แล้วตอบตามปกติ
+  const text = fixTypos(ev.message.text);
 
   // ร้านตัวแทนลงทะเบียน
   if (isRegisterCommand(text)) {
