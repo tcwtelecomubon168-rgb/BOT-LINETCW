@@ -1,5 +1,6 @@
 // ราคาตัดสดจากรูป แบบการ์ด (Flex)
 import type { messagingApi } from "@line/bot-sdk";
+import { brandPaint } from "./brand-color";
 import { chunk, flexPages } from "./card-pages";
 
 const GREEN = "#1B7F3B";
@@ -10,7 +11,7 @@ export function cashPriceCard(
   cash: string,
   note: string,
 ): messagingApi.FlexMessage {
-  return {
+  const message: messagingApi.FlexMessage = {
     type: "flex",
     altText: `${model} ราคาตัดสด ${cash} บาท`.slice(0, 400),
     contents: {
@@ -38,6 +39,7 @@ export function cashPriceCard(
       },
     },
   };
+  return brandPaint(message, `${brand} ${model}`);
 }
 
 // คำตอบราคาที่พิมพ์ถาม → การ์ด · อ่านจากข้อความคำตอบ (ประวัติแชทยังเก็บเป็นข้อความเดิม)
@@ -116,7 +118,7 @@ export function priceCard(reply: string): messagingApi.FlexMessage | undefined {
         { type: "text", text: question, size: "sm", weight: "bold", wrap: true, margin: "md" },
       ]),
     );
-    return flexPages(reply, bubbles)[0];
+    return brandPaint(flexPages(reply, bubbles)[0], lines);
   }
 
   const prices: Price[] = [];
@@ -128,5 +130,5 @@ export function priceCard(reply: string): messagingApi.FlexMessage | undefined {
   if (!prices.length) return undefined;
   const title = prices.some((p) => p.retail) ? "ราคาสินค้า" : "ราคาตัดสด";
   const bubbles = chunk(prices).map((page) => bubble(title, page.flatMap(priceBlock)));
-  return flexPages(reply, bubbles)[0];
+  return brandPaint(flexPages(reply, bubbles)[0], prices.map((p) => p.model).join(" "));
 }

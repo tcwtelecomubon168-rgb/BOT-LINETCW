@@ -1,6 +1,7 @@
 // คำตอบที่เป็นรายการ (สต๊อก · IMEI/Serial · ราคาแท็บเล็ต) → การ์ด · รายการเกิน 10 แบ่งหน้าเลื่อนข้าง
 // อ่านจากข้อความคำตอบ (ประวัติแชทยังเก็บเป็นข้อความเดิม) · ไม่ตรงรูปแบบ = undefined (ส่งข้อความ)
 import type { messagingApi } from "@line/bot-sdk";
+import { brandPaint } from "./brand-color";
 import { flexPages, PER_PAGE } from "./card-pages";
 import { cashPriceCard } from "./price-card";
 
@@ -98,7 +99,9 @@ function stockCard(reply: string): messagingApi.FlexMessage | undefined {
 
   // สีที่ถามไม่มีเลย → หัวการ์ดไม่ใช้ "มีสินค้าค่ะ"
   const noColor = /^สี.* ไม่มี(?:ในสต๊อก[ก-๙]+)?ค่ะ$/.test(body.split("\n")[0]);
-  return pages(fromImage ? "สต๊อกจากรูป" : noColor ? "สีที่มีสินค้า" : "มีสินค้าค่ะ", reply, blocks);
+  const card = pages(fromImage ? "สต๊อกจากรูป" : noColor ? "สีที่มีสินค้า" : "มีสินค้าค่ะ", reply, blocks);
+  // ดูยี่ห้อจากบรรทัดสินค้าเท่านั้น (ข้ามบรรทัดสาขา/สต๊อก)
+  return brandPaint(card, body.split("\n").filter((l) => !/^(- |สต๊อก)/.test(l)).join(" "));
 }
 
 /* ---------------- ราคาจากเลข IMEI / Serial ---------------- */
@@ -123,12 +126,13 @@ function codeCard(reply: string): messagingApi.FlexMessage | undefined {
   const options = reply.match(CODE_OPTIONS);
   if (!options) return undefined;
   const names = options[3].trim().split("\n").map((l) => l.slice(2));
-  return pages(
+  const card = pages(
     "เลือกความจุ",
     reply,
     names.map((n): Block => ({ kind: "item", view: choice(n, `ราคาตัดสด ${n}`) })),
     options[1] ?? options[2],
   );
+  return brandPaint(card, names.join(" "));
 }
 
 /* ---------------- ราคาแท็บเล็ตทั้งหมด ---------------- */
@@ -167,7 +171,7 @@ function tabletCard(reply: string): messagingApi.FlexMessage | undefined {
     });
     i++;
   }
-  return blocks.length ? pages("ราคาแท็บเล็ต", reply, blocks) : undefined;
+  return blocks.length ? brandPaint(pages("ราคาแท็บเล็ต", reply, blocks), reply) : undefined;
 }
 
 export const textCard = (reply: string) => codeCard(reply) ?? tabletCard(reply) ?? stockCard(reply);

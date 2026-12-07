@@ -1,6 +1,7 @@
 // คำตอบตัดของสาขาที่มีรายการให้เลือก → การ์ด (Flex) · เกิน 10 รายการแบ่งหน้า เลื่อนข้าง
 // อ่านจากข้อความที่ lib/cut-branch.ts เขียน (ประวัติแชทยังเก็บเป็นข้อความเดิม) · ไม่ตรงรูปแบบ = ส่งข้อความ
 import type { messagingApi } from "@line/bot-sdk";
+import { brandPaint } from "./brand-color";
 import { branchPickText } from "./cut-branch";
 import { chunk, flexPages } from "./card-pages";
 import { COLOR_PREFIX, colorPickText, VARIANT_HEAD, variantPickText } from "./cut-variant";
@@ -66,7 +67,7 @@ function card(
       },
     };
   });
-  return flexPages(alt, bubbles)[0];
+  return brandPaint(flexPages(alt, bubbles)[0], title);
 }
 
 // ยังไม่บอกสี/ความจุ → การ์ดให้กดเลือก
