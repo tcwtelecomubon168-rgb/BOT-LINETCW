@@ -37,11 +37,11 @@ const brandBar = (brand: string): messagingApi.FlexComponent => {
   return {
     type: "box",
     layout: "vertical",
-    backgroundColor: color ?? "#E8F3EC",
+    backgroundColor: color?.bg ?? "#E8F3EC",
     cornerRadius: "4px",
     paddingAll: "6px",
     margin: "lg",
-    contents: [{ type: "text", text: brand, weight: "bold", size: "sm", color: color ? "#FFFFFF" : GREEN }],
+    contents: [{ type: "text", text: brand, weight: "bold", size: "sm", color: color?.text ?? GREEN }],
   };
 };
 
