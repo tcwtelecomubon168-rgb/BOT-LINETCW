@@ -18,6 +18,10 @@ const BRANDS: [RegExp, string, string][] = [
   [/huawei/i, "#B80A14", "#FBE9EA"],
 ];
 
+// สีเข้มของยี่ห้อเดียว · ไม่รู้จัก = undefined
+export const brandColor = (brand: string): string | undefined =>
+  BRANDS.find(([name]) => name.test(brand))?.[1];
+
 // products = ข้อความชื่อสินค้าบนการ์ด (ห้ามส่งชื่อสาขามา เพราะบางสาขามีชื่อยี่ห้อ)
 export function brandPaint(message: messagingApi.FlexMessage, products: string): messagingApi.FlexMessage {
   const found = BRANDS.filter(([name]) => name.test(products));

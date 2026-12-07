@@ -1,5 +1,6 @@
 // สต๊อกร้านแบบการ์ด (Flex): จัดกลุ่มตามยี่ห้อ → รุ่น/ความจุ → สีและจำนวน
 import type { messagingApi } from "@line/bot-sdk";
+import { brandColor } from "./brand-color";
 import { chunk, flexPages } from "./card-pages";
 import { beforeColor } from "./sku-match";
 
@@ -30,15 +31,19 @@ export function groupStock(items: [string, number][]): ShopModel[] {
   );
 }
 
-const brandBar = (brand: string): messagingApi.FlexComponent => ({
-  type: "box",
-  layout: "vertical",
-  backgroundColor: "#E8F3EC",
-  cornerRadius: "4px",
-  paddingAll: "6px",
-  margin: "lg",
-  contents: [{ type: "text", text: brand, weight: "bold", size: "sm", color: GREEN }],
-});
+// แถบหัวยี่ห้อใช้สีของยี่ห้อ (หัวการ์ดยังเป็นสีร้าน) · ยี่ห้อนอกรายการ = เขียวอ่อน
+const brandBar = (brand: string): messagingApi.FlexComponent => {
+  const color = brandColor(brand);
+  return {
+    type: "box",
+    layout: "vertical",
+    backgroundColor: color ?? "#E8F3EC",
+    cornerRadius: "4px",
+    paddingAll: "6px",
+    margin: "lg",
+    contents: [{ type: "text", text: brand, weight: "bold", size: "sm", color: color ? "#FFFFFF" : GREEN }],
+  };
+};
 
 function modelRow(m: ShopModel): messagingApi.FlexComponent {
   // มีสีเดียว จำนวนรวมด้านขวาบอกแล้ว ไม่ต้องซ้ำ

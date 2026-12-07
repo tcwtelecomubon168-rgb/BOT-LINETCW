@@ -77,7 +77,7 @@ export function shopStockMessages(result: ShopStock): string[] {
   }
   if (result.status === "many") {
     if (!result.shops.length) {
-      return [`พบชื่อร้านคล้ายกัน ${result.count} ร้านค่ะ รบกวนพิมพ์ชื่อร้านให้ครบนะคะ`];
+      return [`พบชื่อร้านคล้ายกัน ${result.count} ร้านค่ะ รบกวนพิมพ์ชื่อร้านเพิ่มอีกนิดนะคะ`];
     }
     const list = result.shops.map((s) => `- ${s}`).join("\n");
     return [`พบหลายร้านค่ะ รบกวนพิมพ์ ขอสต๊อก ตามด้วยชื่อร้านตามนี้นะคะ\n${list}`];

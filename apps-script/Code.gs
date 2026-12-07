@@ -181,6 +181,33 @@ function shopKey_(s) {
   return shopLabel_(s).toLowerCase().replace(/\s+/g, '').replace(/^ร้าน/, '');
 }
 
+// เทียบแบบหลวม: ไม่สนวรรณยุกต์ ไม้ไต่คู้ การันต์ ช่องว่าง และเครื่องหมาย
+function shopLoose_(s) {
+  return String(s).toLowerCase().replace(/[็-์\s.\-_()\/]/g, '');
+}
+
+// ไม่ต้องพิมพ์ชื่อครบ: ตรงบางส่วน → มีครบทุกคำ (สลับลำดับได้) → พิมพ์แค่รหัสร้าน
+function partialShops_(all, name) {
+  const query = shopLoose_(trim_(name).replace(/^ร้าน/, ''));
+  if (query.length < 3) return [];
+  const loose = function (x) { return shopLoose_(shopKey_(x)); };
+  let found = all.filter(function (x) { return loose(x).indexOf(query) >= 0; });
+  if (!found.length) {
+    const words = trim_(name).split(/\s+/).map(shopLoose_)
+      .filter(function (w) { return w && w !== shopLoose_('ร้าน'); });
+    if (words.length > 1) {
+      found = all.filter(function (x) {
+        return words.every(function (w) { return loose(x).indexOf(w) >= 0; });
+      });
+    }
+  }
+  if (!found.length) {
+    const code = trim_(name).replace(/^F-/i, '').toUpperCase();
+    found = all.filter(function (x) { return shopCode_(x) === code; });
+  }
+  return found;
+}
+
 // ส่งเฉพาะชื่อสินค้ากับจำนวนของร้านเดียว · ห้ามส่ง IMEI/Serial ออกไป
 // ชื่อร้านซ้ำกันแยกด้วยรหัส (ส่วน XXXX ใน F-XXXX-ชื่อร้าน)
 function shopCode_(s) {
@@ -206,13 +233,11 @@ function shopStock_(name, code) {
     if (shop) shops[shop] = true;
   }
   const all = Object.keys(shops);
-  // ชื่อเต็มพร้อมรหัส → ชื่อร้านตรงกัน → ชื่อที่มีคำนั้นอยู่ (อย่างน้อย 4 ตัวอักษร)
+  // ชื่อเต็มพร้อมรหัส → ชื่อร้านตรงกัน → ตรงบางส่วน (อย่างน้อย 3 ตัวอักษร)
   const full = trim_(name).toLowerCase();
   let found = all.filter(function (x) { return x.toLowerCase() === full; });
   if (!found.length) found = all.filter(function (x) { return shopKey_(x) === query; });
-  if (!found.length && query.length >= 4) {
-    found = all.filter(function (x) { return shopKey_(x).indexOf(query) >= 0; });
-  }
+  if (!found.length) found = partialShops_(all, name);
   if (code) {
     found = found.filter(function (x) { return shopCode_(x) === String(code).toUpperCase(); });
   }
@@ -221,7 +246,7 @@ function shopStock_(name, code) {
     // sameName = ชื่อเดียวกันคนละรหัส → บอทถามรหัส · คนละชื่อ → แสดงให้เลือก (เยอะเกินไม่แสดง)
     const same = found.every(function (x) { return shopKey_(x) === shopKey_(found[0]); });
     return { status: 'many', count: found.length, sameName: same,
-      shops: !same && found.length <= 5 ? found : [] };
+      shops: !same && found.length <= 10 ? found.sort() : [] };
   }
 
   const counts = {};
