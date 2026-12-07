@@ -11,11 +11,13 @@ const MAX_PRODUCTS = 5;
 const modelPart = (name: string) => beforeColor(name) ?? name;
 const colorOf = (name: string) => {
   const head = beforeColor(name);
-  return head ? name.slice(head.length).replace(/^[\s)\]-]+/, "").trim() : "";
+  return head ? name.slice(head.length).replace(/^[\s)\]_-]+/, "").trim() : "";
 };
 // ตัว T เป็นรหัสภายใน ไม่แสดงให้ลูกค้า ("5G T 12/256GB" → "5G 12/256GB")
-const titleOf = (name: string) =>
-  modelPart(name).replace(/\s+T(?=\s*\(|\s+\d|\s*$)/i, "").trim();
+const titleOf = (name: string) => {
+  const title = modelPart(name).replace(/\s+T(?=\s*\(|\s+\d|\s*$)/i, "").trim();
+  return /\([^)]*$/.test(title) ? `${title})` : title; // ตัดสีออกแล้ววงเล็บปิดหายไป
+};
 // รุ่น + ความจุ (รุ่นที่มีตัว T นับเป็นรุ่นเดียวกัน)
 const groupKey = (name: string) => {
   const s = parseSpec(modelPart(name));
@@ -60,23 +62,24 @@ export function stockLines(data: BotData, names: string[], area?: string): strin
 
 const MAX_BRANCHES = 5; // กฎร้าน: บอกสาขาได้ไม่เกิน 5
 
-// สีภาษาไทย → คำที่อาจพบในชื่อสินค้า (บางชื่อมีสีไทยในวงเล็บด้วย)
+// สีภาษาไทย → คำที่อาจพบในชื่อสินค้า (บางชื่อมีสีไทยในวงเล็บด้วย) · รวมชื่อสีการตลาด
 const THAI_COLORS: Record<string, string[]> = {
-  น้ำเงิน: ["blue", "navy"],
+  น้ำเงิน: ["blue", "navy", "ultramarine", "marine"],
   น้ำตาล: ["brown"],
-  ดำ: ["black"],
-  ขาว: ["white"],
-  ฟ้า: ["blue"],
-  ม่วง: ["purple", "violet", "lavender"],
-  เขียว: ["green"],
-  ชมพู: ["pink"],
-  ทอง: ["gold"],
-  เงิน: ["silver"],
-  เทา: ["gray", "grey"],
-  ส้ม: ["orange"],
-  แดง: ["red"],
+  กรม: ["navy", "blue"],
+  ดำ: ["black", "midnight", "charcoal", "graphite"],
+  ขาว: ["white", "starlight", "snow"],
+  ฟ้า: ["blue", "cyan", "teal", "glacier", "ultramarine", "marine"],
+  ม่วง: ["purple", "violet", "lavender", "lilac"],
+  เขียว: ["green", "teal", "sage", "mint", "lime", "pistachio"],
+  ชมพู: ["pink", "blush", "coral", "peach"],
+  ทอง: ["gold", "desert"],
+  เงิน: ["silver", "sliver", "platinum"],
+  เทา: ["gray", "grey", "graphite", "charcoal"],
+  ส้ม: ["orange", "coral", "peach"],
+  แดง: ["red", "burgundy"],
   เหลือง: ["yellow"],
-  ครีม: ["cream"],
+  ครีม: ["cream", "starlight"],
 };
 // ต้องมีคำว่า "สี" นำหน้า ยกเว้นคำที่แทบไม่มีความหมายอื่น (กันคำอย่าง "เงินสด")
 const THAI_COLOR = new RegExp(
@@ -98,7 +101,8 @@ export function wantedColor(text: string, product = ""): WantedColor | undefined
 }
 
 const hasColor = (name: string, wanted: WantedColor) => {
-  const color = colorOf(name).toLowerCase();
+  // "Midnight Grey/Blue" ไม่ใช่สีดำ
+  const color = colorOf(name).toLowerCase().replace(/midnight(?=\s+(grey|gray|blue))/, "");
   return wanted.words.some((w) => color.includes(w));
 };
 
@@ -160,6 +164,7 @@ export function modelNames(stock: string[], product: string): string[] {
 
 // กฎร้าน: คลังก่อน → ไม่มีจึงดูสาขา
 // ระบุสีที่คลังไม่มีแต่สาขามี → บอกสีที่มีในคลัง และสาขาที่มีสีที่ต้องการ
+// สีที่ระบุไม่มีเลย → บอกว่าสีนั้นไม่มี แล้วบอกสีที่มี
 // inWarehouse / atBranch = ชื่อสินค้าที่ตรงรุ่นและความจุ (ทุกสี) · ตอบไม่ได้ = undefined
 export function composeStock(
   data: BotData,
@@ -171,18 +176,33 @@ export function composeStock(
   const pick = (names: string[]) => (wanted ? names.filter((n) => hasColor(n, wanted)) : names);
   const warehouseHit = pick(inWarehouse);
   if (warehouseHit.length) return stockLines(data, warehouseHit, area);
+
+  const colorName = !wanted ? "" : /[ก-๙]/.test(wanted.label) ? `สี${wanted.label}` : `สี ${wanted.label}`;
+  const plain = (answer: string) => answer.split(" มีสินค้าค่ะ").join("").replace(/ 😊$/, "");
+  const missing = (head: string, others?: string) =>
+    others && `${head}
+
+สีที่มี
+${plain(others)} 😊`;
+
   // ถามเฉพาะพื้นที่คลัง ไม่ตอบข้ามไปสาขา
-  if (area) return undefined;
+  if (area) {
+    return wanted ? missing(`${colorName} ไม่มีในสต๊อก${area}ค่ะ`, stockLines(data, inWarehouse, area)) : undefined;
+  }
   const branches = branchLines(data, pick(atBranch));
-  if (!branches || !inWarehouse.length) return branches;
+  if (!branches) {
+    return wanted
+      ? missing(`${colorName} ไม่มีค่ะ`, stockLines(data, inWarehouse) ?? branchLines(data, atBranch))
+      : undefined;
+  }
+  if (!inWarehouse.length) return branches;
   // ถึงตรงนี้ทั้งที่คลังมีรุ่นนี้ = คลังไม่มีสีที่ลูกค้าต้องการ
   const others = stockLines(data, inWarehouse);
   if (!wanted || !others) return undefined;
-  const colorName = /[ก-๙]/.test(wanted.label) ? `สี${wanted.label}` : `สี ${wanted.label}`;
   return `${colorName} ไม่มีในคลังค่ะ
 
 สีที่มีในคลัง
-${others.split(" มีสินค้าค่ะ").join("").replace(/ 😊$/, "")}
+${plain(others)}
 
 ${colorName} ที่คุณลูกค้าต้องการ
 ${branches.split(" มีสินค้าค่ะ").join("")}`;

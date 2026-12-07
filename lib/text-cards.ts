@@ -91,12 +91,14 @@ function stockCard(reply: string): messagingApi.FlexMessage | undefined {
         view: box([text(branch[1], { weight: "bold" }), ...(branch[2] ? [text(branch[2], { color: "#555555" })] : [])]),
       };
     }
-    if (/ไม่มีในคลังค่ะ$/.test(line)) return { kind: "text", view: text(line, { color: "#C62828" }) };
+    if (/^สี.* ไม่มี(?:ในคลัง|ในสต๊อก[ก-๙]+)?ค่ะ$/.test(line)) return { kind: "text", view: text(line, { color: "#C62828" }) };
     if (line === "สินค้าอยู่ที่หน้าสาขา") return { kind: "head", view: text(line, { color: "#888888", margin: "sm" }) };
     return { kind: "head", view: text(line, { weight: "bold", margin: "lg" }) };
   });
 
-  return pages(fromImage ? "สต๊อกจากรูป" : "มีสินค้าค่ะ", reply, blocks);
+  // สีที่ถามไม่มีเลย → หัวการ์ดไม่ใช้ "มีสินค้าค่ะ"
+  const noColor = /^สี.* ไม่มี(?:ในสต๊อก[ก-๙]+)?ค่ะ$/.test(body.split("\n")[0]);
+  return pages(fromImage ? "สต๊อกจากรูป" : noColor ? "สีที่มีสินค้า" : "มีสินค้าค่ะ", reply, blocks);
 }
 
 /* ---------------- ราคาจากเลข IMEI / Serial ---------------- */
