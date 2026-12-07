@@ -17,7 +17,9 @@ const shortKey = (key: string) => key.replace(/^(?:iphone|spark)(?=.)/, "");
 const ASKS_PRICE = /ราคา|ตัดสด|เท่าไหร่|เท่าไร|กี่บาท|price/i;
 // คำประกอบคำถามราคา (เรียงคำยาวก่อน) · คำนอกรายการนี้ = อาจเป็นเรื่องอื่น
 const FILLER =
-  /สวัสดี|สอบถาม|รบกวน|ต้องการ|อยากทราบ|อยากรู้|ทราบ|หน้าร้าน|เงินสด|ซื้อสด|ราคา|ตัดสด|ปลีก|เท่าไหร่|เท่าไร|กี่บาท|บาท|หน่อย|ด้วย|เครื่อง|รุ่น|ความจุ|ของ|ตัว|ขอ|เช็ค|เช็ก|ถาม|แอดมิน|แอด|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|นะ|อยู่|ละ|ล่ะ|และปลีก|price|ได้|จ๊ะ|จ๊า|ฮะ/gi;
+  /สวัสดี|สอบถาม|รบกวน|ต้องการ|อยากทราบ|อยากรู้|ทราบ|หน้าร้าน|เงินสด|ซื้อสด|ราคาสด|ราคา|ตัดสด|ปลีก|เท่าไหร่|เท่าไร|กี่บาท|บาท|หน่อย|ด้วย|เครื่อง|รุ่น|ความจุ|ของ|ตัว|ขอ|เช็ค|เช็ก|ถาม|แอดมิน|แอด|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|นะ|อยู่|ละ|ล่ะ|และปลีก|price|ได้|จ๊ะ|จ๊า|ฮะ/gi;
+// ถามด้วยคำเหล่านี้ = ต้องการราคาตัดสดอย่างเดียว
+const CASH = /ตัดสด|เงินสด|ซื้อสด|ราคาสด/;
 const COLOR =
   /สี?(?:ดำ|ขาว|ฟ้า|น้ำเงิน|ม่วง|เขียว|ชมพู|ทอง|เงิน|เทา|ส้ม|แดง|เหลือง|ครีม|น้ำตาล)/g;
 const BRAND =
@@ -168,12 +170,12 @@ export function priceAnswer(
     const asked = price.filter((r) => names.includes(fullName(r).trim()));
     // พิมพ์ "ตัดสด"/"ราคา" ซ้ำโดยยังไม่เลือก → ถามด้วยรายการเดิม
     if (asked.length && /ตัดสด|ราคา/.test(text) && !text.replace(FILLER, "").trim()) {
-      return specQuestion(asked, (lastAdmin.text.endsWith(SPEC_ASK_CASH) || text.includes("ตัดสด")) && !wantsRetail);
+      return specQuestion(asked, (lastAdmin.text.endsWith(SPEC_ASK_CASH) || CASH.test(text)) && !wantsRetail);
     }
     const picked = pickSpec(asked, text);
     if (picked) {
       const cashOnly =
-        (lastAdmin.text.endsWith(SPEC_ASK_CASH) || text.includes("ตัดสด")) && !wantsRetail;
+        (lastAdmin.text.endsWith(SPEC_ASK_CASH) || CASH.test(text)) && !wantsRetail;
       return picked.length === 1 ? priceLine(picked[0], cashOnly) : specQuestion(picked, cashOnly);
     }
   }
@@ -184,6 +186,6 @@ export function priceAnswer(
 
   const rows = findAskedRows(price, text);
   if (!rows) return undefined;
-  const cashOnly = (text.includes("ตัดสด") || replyingCash) && !wantsRetail;
+  const cashOnly = (CASH.test(text) || replyingCash) && !wantsRetail;
   return rows.length === 1 ? priceLine(rows[0], cashOnly) : specQuestion(rows, cashOnly);
 }

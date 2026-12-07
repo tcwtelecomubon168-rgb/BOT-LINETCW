@@ -27,6 +27,9 @@ const FIXES: [RegExp, string][] = [
   [/เรดหมี่?|เรดมี(?!่)/g, "เรดมี่"],
   [/โปรแม[็]?คซ?์?/g, "โปรแม็กซ์"],
 
+  // ชีทใช้ชื่อชิป: iPad รุ่นที่ 11 = iPad A16 (เฉพาะรุ่นธรรมดา ไม่ใช่ Air/Pro 11 นิ้ว)
+  [/(?:(?<![a-z])ipad|ไอ\s?แพด)\s*(?:(?:gen(?:eration)?|เจน|รุ่นที่)\s*\.?\s*11(?!\d)|11\s*(?:th\s*)?(?:gen(?:eration)?|เจน)(?![a-z]))/gi, "iPad A16 "],
+
   // ยี่ห้อภาษาอังกฤษ (ทั้งคำเท่านั้น)
   [/(?<![a-z])(?:iphon|ipone|iphonne|ifone|ipohne)(?![a-z])/gi, "iphone"],
   [/(?<![a-z])(?:samsun|sumsung|samsumg|samsong)(?![a-z])/gi, "samsung"],
