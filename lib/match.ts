@@ -30,6 +30,8 @@ const ALIASES: Record<string, string[]> = {
   ออปโป้: ["oppo"],
   ออปโป: ["oppo"],
   เรโน: ["reno"],
+  รีโน่: ["reno"],
+  รีโน: ["reno"],
   วีโว่: ["vivo"],
   วีโว: ["vivo"],
   เรียลมี: ["realme"],
@@ -43,6 +45,7 @@ const ALIASES: Record<string, string[]> = {
   โพโค: ["poco"],
   หัวเว่ย: ["huawei"],
   โน้ต: ["note"],
+  โน๊ต: ["note"],
   ฟลิป: ["flip"],
   โฟลด์: ["fold"],
 };

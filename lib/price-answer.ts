@@ -4,6 +4,7 @@ import { CASH_PRICE_ASK_REPLY } from "./cash-price";
 import type { BotData } from "./data";
 import type { HistoryItem } from "./history";
 import { brandOf, parseSpec, ramFits } from "./image-match";
+import { translateThai } from "./match";
 
 type PriceRow = BotData["price"][number];
 const MAX_ROWS = 15;
@@ -16,7 +17,7 @@ const shortKey = (key: string) => key.replace(/^(?:iphone|spark)(?=.)/, "");
 const ASKS_PRICE = /ราคา|ตัดสด|เท่าไหร่|เท่าไร|กี่บาท|price/i;
 // คำประกอบคำถามราคา (เรียงคำยาวก่อน) · คำนอกรายการนี้ = อาจเป็นเรื่องอื่น
 const FILLER =
-  /สวัสดี|สอบถาม|รบกวน|ต้องการ|อยากทราบ|อยากรู้|ทราบ|หน้าร้าน|เงินสด|ซื้อสด|ราคา|ตัดสด|ปลีก|เท่าไหร่|เท่าไร|กี่บาท|บาท|หน่อย|ด้วย|เครื่อง|รุ่น|ความจุ|ของ|ตัว|ขอ|เช็ค|เช็ก|ถาม|แอดมิน|แอด|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|นะ|อยู่|ละ|ล่ะ|และปลีก|price/gi;
+  /สวัสดี|สอบถาม|รบกวน|ต้องการ|อยากทราบ|อยากรู้|ทราบ|หน้าร้าน|เงินสด|ซื้อสด|ราคา|ตัดสด|ปลีก|เท่าไหร่|เท่าไร|กี่บาท|บาท|หน่อย|ด้วย|เครื่อง|รุ่น|ความจุ|ของ|ตัว|ขอ|เช็ค|เช็ก|ถาม|แอดมิน|แอด|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|นะ|อยู่|ละ|ล่ะ|และปลีก|price|ได้|จ๊ะ|จ๊า|ฮะ/gi;
 const COLOR =
   /สี?(?:ดำ|ขาว|ฟ้า|น้ำเงิน|ม่วง|เขียว|ชมพู|ทอง|เงิน|เทา|ส้ม|แดง|เหลือง|ครีม|น้ำตาล)/g;
 const BRAND =
@@ -26,7 +27,8 @@ const brandMatches = (said: string, rowBrand: string) =>
   brandOf(said) === brandOf(rowBrand) || (said === "nubia" && brandOf(rowBrand) === "zte");
 
 export function findAskedRows(price: PriceRow[], text: string): PriceRow[] | undefined {
-  const cleaned = text
+  // ยี่ห้อ/คำเรียกภาษาไทย เช่น "วีโว่" "โปรแม็ก" → อังกฤษ ก่อนค้น
+  const cleaned = translateThai(text)
     // ชื่อเรียกย่อที่ร้านใช้: "36e" = ZTE Blade A36e (ใส่เฉพาะรุ่นที่ยืนยันแล้ว ห้ามเดาตัวอักษรนำหน้าทุกรุ่น)
     .replace(/(?<![a-z0-9])(?:a\s*)?36e(?![a-z0-9])/gi, "A36e")
     .replace(/(?<![a-z])ip\s*(?=1\d(?!\d))/gi, "iphone ")
