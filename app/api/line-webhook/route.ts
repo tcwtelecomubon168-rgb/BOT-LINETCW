@@ -54,6 +54,7 @@ import {
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
 import { needsThaiReading, thaiReadings } from "@/lib/shop-reading";
+import { brandStockCards, ofBrand, parseBrandStock, splitShopBrand, type StockBrand } from "@/lib/brand-stock";
 import { tabletListReply } from "@/lib/tablet-list";
 import {
   fetchShopStock,
@@ -281,7 +282,17 @@ async function replyRegister(token: string, userId: string) {
 }
 
 // พบร้าน → การ์ด (ส่งการ์ดไม่ผ่านจึงส่งเป็นตัวอักษร) · กรณีอื่นเป็นข้อความ
-async function replyShopResult(token: string, userId: string, result: ShopStock) {
+async function replyShopResult(token: string, userId: string, found: ShopStock, brand?: StockBrand) {
+  let result = found;
+  // ถามเฉพาะยี่ห้อ → กรองรายการของร้าน
+  if (brand && result.status === "ok") {
+    const items = ofBrand(result.items, brand);
+    if (!items.length) {
+      await reply(token, userId, `ร้าน ${result.shop} ไม่มี ${brand.label} ในสต๊อกค่ะ`);
+      return;
+    }
+    result = { ...result, shop: `${result.shop} (${brand.label})`, items };
+  }
   const texts = () => shopStockMessages(result).map((t) => ({ type: "text" as const, text: t }));
   const send = (messages: Parameters<typeof lineClient.replyMessage>[0]["messages"]) =>
     lineClient.replyMessage({ replyToken: token, messages });
@@ -300,7 +311,7 @@ async function replyShopResult(token: string, userId: string, result: ShopStock)
     // หลายร้าน → การ์ดให้กดเลือกร้าน
     if (result.status === "many" && result.shops.length) {
       try {
-        await send(shopPickCard(result.shops, result.sameName));
+        await send(shopPickCard(result.shops, result.sameName, brand?.label));
         return;
       } catch (e) {
         console.error("shop card failed", String(e));
@@ -310,6 +321,34 @@ async function replyShopResult(token: string, userId: string, result: ShopStock)
   } catch (e) {
     console.error("reply failed", userId, String(e));
   }
+}
+
+// false = ดึงชีทไม่ได้ ให้เข้าขั้นตอนปกติ
+async function replyBrandStock(
+  token: string,
+  userId: string,
+  text: string,
+  ask: NonNullable<ReturnType<typeof parseBrandStock>>,
+) {
+  const data = await getBotData();
+  if (!data) return false;
+  const { brand, area } = ask;
+  const names = area ? (data.warehouses?.[area] ?? []) : data.warehouseStock;
+  const cards = brandStockCards(names, brand, area);
+  const note = cards.length
+    ? `(ส่งสต๊อกคลัง ${brand.label})`
+    : `ตอนนี้ ${brand.label} ไม่มีสินค้าใน${area ? `คลัง${area}` : "คลัง"}ค่ะ`;
+  console.log(JSON.stringify({ intent: "stock", topic: "brand", by: "code", found: cards.length > 0 }));
+  if (cards.length) {
+    try {
+      await lineClient.replyMessage({ replyToken: token, messages: cards });
+    } catch (e) {
+      console.error("reply failed", userId, String(e));
+    }
+  } else await reply(token, userId, note);
+  pushHistory(userId, "user", text);
+  pushHistory(userId, "admin", note);
+  return true;
 }
 
 // false = ไม่ใช่ชื่อร้าน (เช่น "ขอสต๊อก A07") ให้เข้าขั้นตอนปกติ
@@ -326,11 +365,25 @@ async function replyShopStock(token: string, userId: string, text: string, name:
     const byCode = await fetchShopStock(withCode.name, withCode.code);
     if (byCode?.status === "ok") result = byCode;
   }
+  // "ชื่อร้าน + ยี่ห้อ" → ค้นด้วยชื่อร้าน แล้วกรองยี่ห้อ
+  const split = result?.status === "none" ? splitShopBrand(name) : undefined;
+  const query = split?.shop ?? name;
+  let brand: StockBrand | undefined;
+  if (split) {
+    const byShop = await fetchShopStock(split.shop);
+    if (byShop && byShop.status !== "none") {
+      result = byShop;
+      brand = split.brand;
+    }
+  }
   // พิมพ์อังกฤษแต่ชื่อร้านเป็นไทย → ค้นอีกรอบด้วยคำอ่านไทย
-  if (result?.status === "none" && needsThaiReading(name)) {
-    const alts = await thaiReadings(name);
-    const byReading = alts.length ? await fetchShopStock(name, undefined, alts) : null;
-    if (byReading && byReading.status !== "none") result = byReading;
+  if (result?.status === "none" && needsThaiReading(query)) {
+    const alts = await thaiReadings(query);
+    const byReading = alts.length ? await fetchShopStock(query, undefined, alts) : null;
+    if (byReading && byReading.status !== "none") {
+      result = byReading;
+      brand = split?.brand;
+    }
   }
   console.log(JSON.stringify({ intent: "shop_stock", status: result?.status ?? "error" }));
   // ดึงไม่ได้ หรือไม่พบร้านแต่ดูเหมือนชื่อสินค้า
@@ -341,9 +394,9 @@ async function replyShopStock(token: string, userId: string, text: string, name:
   // ชื่อซ้ำ → การ์ดเลือกรหัสร้าน (ไม่มีรายชื่อ = สคริปต์รุ่นเก่า จึงถามรหัสเป็นข้อความ)
   // เก็บคำถามรหัสลงประวัติไว้ด้วย จะพิมพ์รหัสตอบแทนการกดก็ได้
   const ask =
-    result.status === "many" && result.sameName ? shopCodeAsk(name) : undefined;
+    result.status === "many" && result.sameName ? shopCodeAsk(query) : undefined;
   if (ask && result.status === "many" && !result.shops.length) await reply(token, userId, ask);
-  else await replyShopResult(token, userId, result);
+  else await replyShopResult(token, userId, result, brand);
   pushHistory(userId, "user", text);
   pushHistory(userId, "admin", ask ?? "(ส่งสต๊อกร้าน)");
   return true;
@@ -415,6 +468,10 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await replyRegister(token, userId);
     return;
   }
+
+  // ขอสต๊อกของยี่ห้อ (ไม่ระบุร้าน) → รุ่นและสีที่มีของในคลัง (ต้องอยู่ก่อนกฎชื่อร้าน)
+  const brandAsk = parseBrandStock(text);
+  if (brandAsk && (await replyBrandStock(token, userId, text, brandAsk))) return;
 
   // ขอสต๊อก + ชื่อร้าน → ส่งสต๊อกของร้านตัวแทนนั้น
   const shopName = parseShopStockCommand(text);

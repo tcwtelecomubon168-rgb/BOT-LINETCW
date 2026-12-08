@@ -178,7 +178,7 @@ export function shopStockCards(
 
 // พบหลายร้าน → กดเลือกร้าน (ส่งชื่อเต็มพร้อมรหัส จึงตรงร้านเดียว)
 // sameName = ชื่อซ้ำกัน → ให้เลือกด้วยรหัสร้านเป็นตัวหลัก
-export function shopPickCard(shops: string[], sameName = false): messagingApi.FlexMessage[] {
+export function shopPickCard(shops: string[], sameName = false, brand = ""): messagingApi.FlexMessage[] {
   const row = (full: string): messagingApi.FlexComponent => {
     const code = full.match(/^F-([A-Za-z0-9]+)-/)?.[1];
     const name = full.replace(/^F-[A-Za-z0-9]+-/, "");
@@ -191,7 +191,7 @@ export function shopPickCard(shops: string[], sameName = false): messagingApi.Fl
       paddingAll: "12px",
       margin: "sm",
       spacing: "sm",
-      action: { type: "message", text: `ขอสต๊อก ${full}`.slice(0, 300) },
+      action: { type: "message", text: `ขอสต๊อก ${full}${brand ? ` ${brand}` : ""}`.slice(0, 300) },
       contents: [
         {
           type: "box",
