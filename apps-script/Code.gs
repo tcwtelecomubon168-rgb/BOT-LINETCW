@@ -303,10 +303,10 @@ function shopStock_(name, code, alts) {
   }
   if (!found.length) return { status: 'none' };
   if (found.length > 1) {
-    // sameName = ชื่อเดียวกันคนละรหัส → บอทถามรหัส · คนละชื่อ → แสดงให้เลือก (เยอะเกินไม่แสดง)
+    // sameName = ชื่อเดียวกันคนละรหัส → การ์ดเลือกรหัส (ส่งครบทุกร้าน) · คนละชื่อ → แสดงให้เลือก (เยอะเกินไม่แสดง)
     const same = !viaAlt && found.every(function (x) { return shopKey_(x) === shopKey_(found[0]); });
     return { status: 'many', count: found.length, sameName: same,
-      shops: !same && found.length <= 10 ? found.sort() : [] };
+      shops: same || found.length <= 10 ? found.sort() : [] };
   }
 
   const counts = {};

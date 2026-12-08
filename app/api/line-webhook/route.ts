@@ -300,7 +300,7 @@ async function replyShopResult(token: string, userId: string, result: ShopStock)
     // หลายร้าน → การ์ดให้กดเลือกร้าน
     if (result.status === "many" && result.shops.length) {
       try {
-        await send([shopPickCard(result.shops)]);
+        await send(shopPickCard(result.shops, result.sameName));
         return;
       } catch (e) {
         console.error("shop card failed", String(e));
@@ -338,10 +338,11 @@ async function replyShopStock(token: string, userId: string, text: string, name:
   if (result.status === "none" && /\d|iphone|samsung|oppo|vivo|realme|honor|redmi|tecno|infinix|zte/i.test(name)) {
     return false;
   }
-  // ชื่อซ้ำ → ถามรหัสร้าน
+  // ชื่อซ้ำ → การ์ดเลือกรหัสร้าน (ไม่มีรายชื่อ = สคริปต์รุ่นเก่า จึงถามรหัสเป็นข้อความ)
+  // เก็บคำถามรหัสลงประวัติไว้ด้วย จะพิมพ์รหัสตอบแทนการกดก็ได้
   const ask =
     result.status === "many" && result.sameName ? shopCodeAsk(name) : undefined;
-  if (ask) await reply(token, userId, ask);
+  if (ask && result.status === "many" && !result.shops.length) await reply(token, userId, ask);
   else await replyShopResult(token, userId, result);
   pushHistory(userId, "user", text);
   pushHistory(userId, "admin", ask ?? "(ส่งสต๊อกร้าน)");
