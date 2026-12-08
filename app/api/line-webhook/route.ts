@@ -99,7 +99,10 @@ import {
   readBoxLabel,
   rememberImage,
   takeImages,
+  takeWaiting,
+  waitForImage,
 } from "@/lib/image-price";
+import { queryTokens } from "@/lib/match";
 
 type WebhookEvent = webhook.Event;
 
@@ -177,13 +180,25 @@ async function handoff(
   }
 }
 
-async function replyFromImage(token: string, userId: string, text: string, images: string[]) {
+// productOnly: รูปที่มาหลังข้อความ ถ้าไม่ใช่รูปสินค้า (เช่น สลิป) ไม่ตอบ
+async function replyFromImage(
+  token: string,
+  userId: string,
+  text: string,
+  images: string[],
+  productOnly = false,
+) {
   const data = await getBotData();
   if (!data) {
     await handoff(userId, text, "sheet_error");
     return;
   }
   const label = await readBoxLabel(images, !!data.tacs?.length);
+  const isProduct = label && (label.model || label.model_code || label.sku || label.tacs?.length);
+  if (productOnly && !isProduct) {
+    console.log(JSON.stringify({ intent: "price_from_image", images: images.length, skipped: "not_product" }));
+    return;
+  }
   // รูปมีแต่เลข IMEI → ตอบแบบเดียวกับพิมพ์เลขมา (ถามความจุให้ถ้ามีหลายความจุ)
   if (label?.tacs?.length && !label.model && !label.model_code && !label.sku && !label.storage_gb) {
     await replyFromCode(token, userId, { tacs: label.tacs });
@@ -460,6 +475,11 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     if (ev.message.type === "image" && imagePriceEnabled(userId)) {
       rememberImage(userId, ev.message.id);
       takeCode(userId); // ส่งรูปใหม่ → ยกเลิกเลข IMEI/Serial ที่รออยู่
+      // พิมพ์ "ตัดสด" ไว้ก่อนแล้ว → ตอบราคาจากรูปนี้เลย
+      if (takeWaiting(userId)) {
+        await replyFromImage(token, userId, "ตัดสด", takeImages(userId), true);
+        return;
+      }
     }
     console.log("skip non-text", ev.message.type, ev.message.type === "image" ? userId : "");
     return;
@@ -467,6 +487,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
 
   // สะกดผิดที่พบบ่อย → คำมาตรฐาน (เช่น "ตัดสต" → "ตัดสด") แล้วตอบตามปกติ
   const text = fixTypos(ev.message.text);
+  takeWaiting(userId); // มีข้อความใหม่ → เลิกรอรูปของข้อความก่อน
 
   // ร้านตัวแทนลงทะเบียน
   if (isRegisterCommand(text)) {
@@ -700,6 +721,14 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
       return;
     }
     console.log("price_from_image: no recent image");
+    waitForImage(userId);
+    // ยังไม่เคยคุยรุ่นไหน และไม่ได้ถามราคา → เงียบ รอรูป
+    const history = getHistory(userId);
+    const talked = history.some((h) => h.role === "user" && queryTokens(h.text).length > 0);
+    if (!talked && !asksCashPriceWithoutModel(text, history)) {
+      pushHistory(userId, "user", text);
+      return;
+    }
   }
 
   // ส่งรูปแล้วถามสีหรือถามว่ามีของไหม

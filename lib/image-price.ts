@@ -44,6 +44,21 @@ export function takeImages(userId: string): string[] {
   return list.map((i) => i.id);
 }
 
+// พิมพ์ "ตัดสด" มาก่อน แล้วส่งรูปตามหลัง · พิมพ์ข้อความอื่นต่อ = เลิกรอ (ไม่เปิดรูปเรื่องอื่น)
+const waitingImage = new Map<string, number>();
+
+export function waitForImage(userId: string): void {
+  for (const [k, at] of Array.from(waitingImage)) if (Date.now() - at > WINDOW_MS) waitingImage.delete(k);
+  waitingImage.set(userId, Date.now());
+}
+
+// ดึงแล้วลบ → รอได้รูปเดียว
+export function takeWaiting(userId: string): boolean {
+  const at = waitingImage.get(userId);
+  waitingImage.delete(userId);
+  return at !== undefined && Date.now() - at <= WINDOW_MS;
+}
+
 // "ตัดสด" ที่ไม่มีชื่อรุ่น เช่น ตัดสดค่ะ, ตัดสดหน้าร้านค่ะ (ยกเว้นเรื่องบัญชีโอน)
 export function isBareCashCut(text: string, history: HistoryItem[]): boolean {
   if (!text.includes("ตัดสด") || text.trim().length > 40) return false;
