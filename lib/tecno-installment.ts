@@ -11,5 +11,8 @@ const ASKS = /ราคา|ตาราง|เรท|เท่าไ|โปร|�
 // เรื่องอื่น: ชำระค่างวด/บัญชี/สต๊อก/ปัญหาแอป → ไม่ส่งตาราง
 const OTHER = /ตัดของ|ตัดสด|เบิก|สาขา|สต๊อก|โอน|บัญชี|แอป|สมัครไม่|ไม่ผ่าน|ชำระ|จ่ายค่า|ค้าง|สลิป|แล้ว/;
 
+// ถามโปรเฉย ๆ ก็ได้ตาราง · "โปร" ตามหลังชื่อรุ่น (POVA 8 โปร) = รุ่น Pro ไม่ใช่โปรโมชั่น
+const PROMO = /โปรโม|promo|(?:ขอ|มี)\s*โปร(?![กแ])|โปร\s*(?:ของ\s*)?(?:tecno|เท[คก]\s*โน)/i;
+
 export const asksTecnoInstallment = (text: string) =>
-  TECNO.test(text) && FINANCE.test(text) && ASKS.test(text) && !OTHER.test(text);
+  TECNO.test(text) && (PROMO.test(text) || (FINANCE.test(text) && ASKS.test(text))) && !OTHER.test(text);
