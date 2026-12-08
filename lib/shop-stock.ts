@@ -51,7 +51,7 @@ export type ShopStock =
   | { status: "many"; shops: string[]; count: number; sameName?: boolean }
   | { status: "none" };
 
-export async function fetchShopStock(name: string, code?: string): Promise<ShopStock | null> {
+export async function fetchShopStock(name: string, code?: string, alts?: string[]): Promise<ShopStock | null> {
   const url = process.env.APPS_SCRIPT_URL;
   if (!url) return null;
   try {
@@ -60,7 +60,7 @@ export async function fetchShopStock(name: string, code?: string): Promise<ShopS
       headers: { "Content-Type": "application/json" },
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      body: JSON.stringify({ key: process.env.APPS_SCRIPT_KEY, action: "shop_stock", name, code }),
+      body: JSON.stringify({ key: process.env.APPS_SCRIPT_KEY, action: "shop_stock", name, code, alts }),
     });
     const j = await res.json();
     // สคริปต์รุ่นเก่าไม่มี status

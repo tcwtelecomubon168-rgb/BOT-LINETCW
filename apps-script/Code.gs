@@ -141,7 +141,7 @@ function doPost(e) {
     return json_({ error: 'bad request' });
   }
   if (b.key !== KEY) return json_({ error: 'forbidden' });
-  if (b.action === 'shop_stock') return json_(shopStock_(b.name, b.code));
+  if (b.action === 'shop_stock') return json_(shopStock_(b.name, b.code, b.alts));
   if (b.action) return json_(dealerAction_(b)); // ลงทะเบียนร้านตัวแทน
 
   const lock = LockService.getScriptLock();
@@ -252,7 +252,26 @@ function shopCode_(s) {
   return m ? m[1].toUpperCase() : '';
 }
 
-function shopStock_(name, code) {
+// ชื่อเต็มพร้อมรหัส → ชื่อร้านตรงกัน → ตรงบางส่วน (อย่างน้อย 3 ตัวอักษร)
+function matchShops_(all, name) {
+  const query = shopKey_(name);
+  if (query.length < 2) return [];
+  const full = trim_(name).toLowerCase();
+  let found = all.filter(function (x) { return x.toLowerCase() === full; });
+  if (found.length) return found;
+  found = all.filter(function (x) { return shopKey_(x) === query; });
+  if (!found.length) found = partialShops_(all, name);
+  // พิมพ์ไทยล้วน และมีร้านชื่ออังกฤษที่อ่านเหมือนกันด้วย (เจเจโฟน / JJPHONE) → ให้เลือก
+  if (!/[a-z]/i.test(name)) {
+    soundShops_(all, name, true).forEach(function (x) {
+      if (/[a-z]/i.test(shopLabel_(x)) && found.indexOf(x) < 0) found.push(x);
+    });
+  }
+  return found;
+}
+
+// alts = คำอ่านไทยของชื่อที่พิมพ์เป็นอังกฤษ ใช้เมื่อค้นชื่อเดิมไม่พบ
+function shopStock_(name, code, alts) {
   const query = shopKey_(name);
   if (query.length < 2) return { status: 'none' };
   const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAMES.tac);
@@ -270,16 +289,13 @@ function shopStock_(name, code) {
     if (shop) shops[shop] = true;
   }
   const all = Object.keys(shops);
-  // ชื่อเต็มพร้อมรหัส → ชื่อร้านตรงกัน → ตรงบางส่วน (อย่างน้อย 3 ตัวอักษร)
-  const full = trim_(name).toLowerCase();
-  let found = all.filter(function (x) { return x.toLowerCase() === full; });
-  if (!found.length) found = all.filter(function (x) { return shopKey_(x) === query; });
-  if (!found.length) found = partialShops_(all, name);
-  // พิมพ์ไทยล้วน และมีร้านชื่ออังกฤษที่อ่านเหมือนกันด้วย (เจเจโฟน / JJPHONE) → ให้เลือก
-  const typedFull = all.some(function (x) { return x.toLowerCase() === full; });
-  if (!typedFull && !/[a-z]/i.test(name)) {
-    soundShops_(all, name, true).forEach(function (x) {
-      if (/[a-z]/i.test(shopLabel_(x)) && found.indexOf(x) < 0) found.push(x);
+  let found = matchShops_(all, name);
+  const viaAlt = !found.length;
+  if (viaAlt && Array.isArray(alts)) {
+    alts.slice(0, 5).forEach(function (alt) {
+      matchShops_(all, String(alt)).forEach(function (x) {
+        if (found.indexOf(x) < 0) found.push(x);
+      });
     });
   }
   if (code) {
@@ -288,7 +304,7 @@ function shopStock_(name, code) {
   if (!found.length) return { status: 'none' };
   if (found.length > 1) {
     // sameName = ชื่อเดียวกันคนละรหัส → บอทถามรหัส · คนละชื่อ → แสดงให้เลือก (เยอะเกินไม่แสดง)
-    const same = found.every(function (x) { return shopKey_(x) === shopKey_(found[0]); });
+    const same = !viaAlt && found.every(function (x) { return shopKey_(x) === shopKey_(found[0]); });
     return { status: 'many', count: found.length, sameName: same,
       shops: !same && found.length <= 10 ? found.sort() : [] };
   }

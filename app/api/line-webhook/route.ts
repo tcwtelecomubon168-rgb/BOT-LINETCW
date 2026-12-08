@@ -53,6 +53,7 @@ import {
 } from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
+import { needsThaiReading, thaiReadings } from "@/lib/shop-reading";
 import { tabletListReply } from "@/lib/tablet-list";
 import {
   fetchShopStock,
@@ -324,6 +325,12 @@ async function replyShopStock(token: string, userId: string, text: string, name:
   if (withCode) {
     const byCode = await fetchShopStock(withCode.name, withCode.code);
     if (byCode?.status === "ok") result = byCode;
+  }
+  // พิมพ์อังกฤษแต่ชื่อร้านเป็นไทย → ค้นอีกรอบด้วยคำอ่านไทย
+  if (result?.status === "none" && needsThaiReading(name)) {
+    const alts = await thaiReadings(name);
+    const byReading = alts.length ? await fetchShopStock(name, undefined, alts) : null;
+    if (byReading && byReading.status !== "none") result = byReading;
   }
   console.log(JSON.stringify({ intent: "shop_stock", status: result?.status ?? "error" }));
   // ดึงไม่ได้ หรือไม่พบร้านแต่ดูเหมือนชื่อสินค้า
