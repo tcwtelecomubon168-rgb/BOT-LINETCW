@@ -8,7 +8,10 @@ const MAX_MESSAGES = 5;
 
 // คืนชื่อร้านที่พิมพ์ต่อท้าย · "" = ไม่ได้พิมพ์ชื่อ · undefined = ไม่ใช่คำสั่งนี้
 export function parseShopStockCommand(text: string): string | undefined {
-  const m = text.trim().match(/^ขอ\s*(?:เช็[คก]\s*)?ส(?:ต๊|ต็|ต|ต้|ต๋)อ(?:ก|ค|ก์)\s*(.*)$/);
+  // คำสะกดผิดของ "สต๊อก" ถูกแก้ใน typos.ts แล้ว · ไม่มี "ขอ" นำต้องมีคำว่า "ร้าน" ต่อท้าย
+  const m = text
+    .trim()
+    .match(/^(?:(?:ขอ|ข้อ|ขอร)\s*(?:(?:เช[็๊]?[คก]|ดู)\s*)?สต๊อก|(?:เช[็๊]?[คก]|ดู)\s*สต๊อก(?=\s*ร้าน))\s*(.*)$/);
   if (!m) return undefined;
   return m[1]
     .replace(/(?:ด้วย|หน่อย|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|นะ)+\s*$/g, "")
