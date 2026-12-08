@@ -4,7 +4,7 @@ import type { GeminiResult } from "./gemini";
 import { brandOf, parseSpec, ramFits } from "./image-match";
 import { beforeColor } from "./sku-match";
 import { findInStock } from "./stock";
-import { st, ST_WORD } from "./stock-qty";
+import { HAS_ST, st, ST_WORD } from "./stock-qty";
 
 export const AREA_ORDER = ["อุบล", "สุรินทร์", "ร้อยเอ็ด"];
 const MAX_PRODUCTS = 5;
@@ -260,7 +260,8 @@ export function stockAnswer(
   text: string,
   area?: string,
 ): { reply: string; product: string } | undefined {
-  if (!ASKS_STOCK.test(text) || OTHER_TOPIC.test(text)) return undefined;
+  // "ชื่อรุ่น ST" นับเป็นการถามสต๊อกแม้ไม่มีคำถาม
+  if (!(ASKS_STOCK.test(text) || HAS_ST.test(text)) || OTHER_TOPIC.test(text)) return undefined;
   const cleaned = text
     .replace(/แรม/g, " ram ")
     .replace(/รอม/g, " rom ")

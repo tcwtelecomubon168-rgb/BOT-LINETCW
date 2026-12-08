@@ -14,7 +14,7 @@ export const withoutSt = (line: string) => line.replace(/ ST \d+$/, "");
 export const branchQty = (rows: [string, string, number?][], branch: string, product: string) =>
   rows.reduce((sum, [b, name, qty]) => (b === branch && name === product ? sum + (qty ?? 0) : sum), 0);
 
-const HAS_ST = new RegExp(ST_WORD.source, "i");
+export const HAS_ST = new RegExp(ST_WORD.source, "i");
 
 // คำถามนี้พิมพ์ ST มาไหม · กด/ตอบเลือกสีหรือความจุ → ดูจากคำถามที่เริ่มเรื่องนั้น
 export function wantsQty(text: string, history: HistoryItem[], picking = false): boolean {

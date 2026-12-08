@@ -1,6 +1,7 @@
 // พิมพ์แค่ชื่อรุ่น/ความจุ โดยไม่ได้ถามอะไร → บอทเงียบ (กฎร้าน · AI เคยตอบเอง)
 // ยกเว้นแอดมินเพิ่งถามกลับ แล้วลูกค้าพิมพ์ชื่อรุ่นมาตอบ
 import type { HistoryItem } from "./history";
+import { HAS_ST } from "./stock-qty";
 
 const BRAND =
   /apple|iphone|ipad|samsung|galaxy|oppo|reno|vivo|realme|honor|xiaomi|redmi|infinix|tecno|zte|nubia|benco|nokia|tcl|wiko/i;
@@ -13,6 +14,7 @@ const ADMIN_ASKED = /ไหน|ไหม|อะไร|แจ้งรุ่น|�
 export function isBareProduct(text: string, history: HistoryItem[]): boolean {
   const t = text.trim();
   if (!t || t.length > 60) return false;
+  if (HAS_ST.test(t)) return false; // "ชื่อรุ่น ST" = ถามสต๊อก
   const rest = t.replace(SPEC_WORDS, " ");
   // มีข้อความไทยอื่น หรือเป็นคำถามภาษาอังกฤษ → ให้เข้าขั้นตอนปกติ
   if (/[ก-๙]/.test(rest) || /\?|price|stock|how much/i.test(rest)) return false;
