@@ -2,6 +2,7 @@
 import { brandOf, parseSpec } from "./image-match";
 import { beforeColor } from "./sku-match";
 import { translateThai } from "./match";
+import { ST_WORD } from "./stock-qty";
 import { modelNames, wantedColor } from "./stock-location";
 
 export const VARIANT_HEAD = "มีให้เลือกค่ะ";
@@ -41,6 +42,7 @@ export const sameModel = (names: string[], product: string) =>
 export function namesFromText(names: string[], text: string): string[] {
   const colorWords = new Set(names.flatMap((n) => colorPart(n).toLowerCase().match(/[a-z]{3,}/g) ?? []));
   const query = translateThai(text.replace(/(?:จำนวน\s*)?\d+\s*เครื่อง|จำนวน\s*\d+/g, " "))
+    .replace(ST_WORD, " ")
     .replace(/แรม/g, " ram ")
     .replace(/รอม/g, " rom ")
     .replace(/[ก-๙]+/g, " ")

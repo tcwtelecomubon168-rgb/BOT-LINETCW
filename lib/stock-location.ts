@@ -4,7 +4,7 @@ import type { GeminiResult } from "./gemini";
 import { brandOf, parseSpec, ramFits } from "./image-match";
 import { beforeColor } from "./sku-match";
 import { findInStock } from "./stock";
-import { st } from "./stock-qty";
+import { st, ST_WORD } from "./stock-qty";
 
 export const AREA_ORDER = ["อุบล", "สุรินทร์", "ร้อยเอ็ด"];
 const MAX_PRODUCTS = 5;
@@ -110,6 +110,7 @@ export function wantedColor(text: string, product = ""): WantedColor | undefined
   const thai = m?.[1] ?? m?.[2];
   if (thai) return { label: thai, words: [thai, ...THAI_COLORS[thai]] };
   const english = colorOf(product)
+    .replace(ST_WORD, " ")
     .replace(/(?<![a-z0-9])(5g|4g|lte|wi-?fi)(?![a-z0-9])/gi, " ")
     .replace(/[()]/g, " ")
     .trim();
@@ -265,6 +266,7 @@ export function stockAnswer(
     .replace(/รอม/g, " rom ")
     .replace(new RegExp(THAI_COLOR.source, "g"), " ")
     .replace(FILLER, " ")
+    .replace(ST_WORD, " ")
     .replace(/สี(?!\s*[ก-๙])|สี(?=\s*$)/g, " ") // "มีสี Deep Blue" → เหลือชื่อสีอังกฤษ
     .replace(/[?!.,:]+(?!\d)/g, " ")
     .replace(/\s+/g, " ")

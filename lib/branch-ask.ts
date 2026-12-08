@@ -5,7 +5,7 @@ import { byWifi, variantAskReply, withoutT } from "./cut-variant";
 import type { BotData } from "./data";
 import { CUT } from "./kantharalak";
 import { branchNames, composeStock, hasColor, modelNames, wantedColor } from "./stock-location";
-import { branchQty, st } from "./stock-qty";
+import { branchQty, st, ST_WORD } from "./stock-qty";
 
 const BRANCH_WORD = /สาขา|หน้าร้าน|lotus|โลตัส|big\s?c|บิ๊กซี|บิกซี|central|เซ็นทรัล|เซนทรัล/i;
 const ASKS = /มีของ|มีสินค้า|มีสต๊อก|มีไหม|มีมั้ย|มีมั๊ย|มีป่าว|มีบ้าง|สาขาไหน|ไหนมี|มีสี|สีอะไร|สีไหน/;
@@ -35,6 +35,7 @@ export function branchStockAnswer(
     .replace(COLOR, " ")
     .replace(SHOP_WORD, " ")
     .replace(FILLER, " ")
+    .replace(ST_WORD, " ")
     .replace(/[?!.,:]+(?!\d)/g, " ")
     .replace(/\s+/g, " ")
     .trim();

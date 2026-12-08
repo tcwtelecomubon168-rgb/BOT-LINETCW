@@ -24,6 +24,7 @@ import { buildContext, detectArea } from "@/lib/context";
 import { addStockLocation, stockAnswer } from "@/lib/stock-location";
 import { getBotData } from "@/lib/data";
 import { branchStockAnswer } from "@/lib/branch-ask";
+import { qtyView, wantsQty } from "@/lib/stock-qty";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
@@ -224,7 +225,7 @@ async function replyStockFromImage(token: string, userId: string, text: string, 
     return;
   }
   const label = await readBoxLabel(images);
-  const result = imageStockReply(data, label, text);
+  const result = imageStockReply(qtyView(data, wantsQty(text, [])), label, text);
   console.log(
     JSON.stringify({
       intent: "stock_from_image",
@@ -485,7 +486,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // กดเลือกสาขาจากการ์ดตัดของ → ตรวจกับชีทแล้วส่งเรื่องให้เจ้าหน้าที่
   if (text.startsWith("ตัดของสาขา ") && text.includes("\n")) {
     const data = await getBotData();
-    const picked = data ? pickedBranchReply(text, data.branchStock) : undefined;
+    const picked = data ? pickedBranchReply(text, qtyView(data, wantsQty(text, [])).branchStock) : undefined;
     if (picked) {
       console.log(JSON.stringify({ intent: "cut_branch", by: "card", inStock: picked.inStock }));
       const card = cutBranchCard(picked.reply);
@@ -502,7 +503,10 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   const lastAsked = [...getHistory(userId)].reverse().find((h) => h.role === "admin")?.text ?? "";
   if ((text.startsWith("เลือก") && text.includes("\n")) || lastAsked.includes(VARIANT_HEAD)) {
     const data = await getBotData();
-    const chosen = data ? variantReply(text, getHistory(userId), data.branchStock) : undefined;
+    const showQty = wantsQty(text, getHistory(userId), lastAsked.includes(VARIANT_HEAD));
+    const chosen = data
+      ? variantReply(text, getHistory(userId), qtyView(data, showQty).branchStock)
+      : undefined;
     if (chosen) {
       console.log(JSON.stringify({ intent: chosen.intent, by: "variant_pick", inStock: chosen.inStock }));
       const card = cutBranchCard(chosen.reply);
@@ -713,14 +717,16 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     return;
   }
 
-  const data = await getBotData();
-  if (!data) {
+  const sheet = await getBotData();
+  if (!sheet) {
     // ระบบขัดข้อง → ไม่ตอบ บันทึกลงชีทอย่างเดียว (ไม่ส่งเข้ากลุ่ม)
     await handoff(userId, text, "sheet_error");
     return;
   }
 
   const history = getHistory(userId);
+  // จำนวนในสต๊อกแสดงเฉพาะเมื่อพิมพ์ ST
+  const data = qtyView(sheet, wantsQty(text, history));
   const payType = detectPayType(text, history);
   // ถามราคาที่ระบุรุ่นชัด → โค้ดตอบจากชีทเอง ไม่ผ่าน AI
   const priced = payType ? undefined : priceAnswer(data.price, text, history);
