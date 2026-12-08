@@ -14,13 +14,14 @@ import {
   withoutT,
 } from "./cut-variant";
 import { modelNames } from "./stock-location";
+import { branchQty, st } from "./stock-qty";
 import type { GeminiResult } from "./gemini";
 import type { HistoryItem } from "./history";
 import { CUT, ZONE_ASK_REPLY, ZONE_BRANCHES, zoneAnswer, chosenZone } from "./kantharalak";
 
-type Row = [string, string]; // [สาขา, ชื่อสินค้า]
+type Row = [string, string, number?]; // [สาขา, ชื่อสินค้า, จำนวน]
 
-const plainRows = (rows: Row[]): Row[] => rows.map(([branch, name]) => [branch, withoutT(name)]);
+const plainRows = (rows: Row[]): Row[] => rows.map(([branch, name, qty]) => [branch, withoutT(name), qty]);
 
 const ONLY_ONE_ASK = "คุณลูกค้าต้องการตัดจากสาขานี้ไหมคะ";
 export const SPEC_ASK_REPLY = "รบกวนคุณลูกค้าแจ้งรุ่น ความจุ และสีที่ต้องการตัดอีกครั้งนะคะ";
@@ -123,7 +124,8 @@ function namedByCustomer(text: string, history: HistoryItem[], branches: string[
 }
 
 // ตัดของสาขาต้องแจ้งครบทุกสาขาที่มีของ · บรรทัดละสาขา
-const list = (branches: string[]) => branches.map((b) => `- ${b}`).join("\n");
+const list = (branches: string[], rows: Row[], product: string) =>
+  branches.map((b) => `- ${b}${st(branchQty(rows, b, product))}`).join("\n");
 
 // ลูกค้าตอบรับหลังบอทเสนอสาขาเดียว (AI อาจมองว่าเป็นแค่การตอบรับแล้วเงียบ จึงตรวจเอง)
 function acceptedOffer(text: string, history: HistoryItem[], rows: Row[]) {
@@ -156,7 +158,7 @@ export function pickedBranchReply(text: string, stock: Row[]): GeminiResult | un
   if (have.includes(branch)) return { ...base, reply: CUT_BRANCH_REPLY, inStock: true };
   return {
     ...base,
-    reply: `สาขา ${branch} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
+    reply: `สาขา ${branch} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา\n${list(have, rows, product)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
     inStock: false,
   };
 }
@@ -236,13 +238,13 @@ export function verifyCutBranch(
   const confirm = (branch: string) => ({ ...base, reply: CUT_BRANCH_REPLY, inStock: true, branch });
 
   if (!named.length) {
-    return { ...base, reply: `${product} มีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
+    return { ...base, reply: `${product} มีที่สาขา\n${list(have, rows, product)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
   }
   const match = named.filter((b) => have.includes(b));
   if (!match.length) {
     return {
       ...base,
-      reply: `สาขา ${named.join(", ")} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา\n${list(have)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
+      reply: `สาขา ${named.join(", ")} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา\n${list(have, rows, product)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`,
       inStock: false,
       branch: named[0],
     };
@@ -254,5 +256,5 @@ export function verifyCutBranch(
       reply: `${product} จากสาขาที่คุณลูกค้าแจ้ง มีเฉพาะสาขา ${match[0]} ค่ะ\n${ONLY_ONE_ASK}`,
     };
   }
-  return { ...base, reply: `${product} มีที่สาขา\n${list(match)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
+  return { ...base, reply: `${product} มีที่สาขา\n${list(match, rows, product)}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ` };
 }

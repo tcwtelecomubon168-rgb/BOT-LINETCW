@@ -4,7 +4,8 @@ export type BotData = {
   updatedAt: string;
   faq: [string, string, string][]; // [หมวด, คำถาม, คำตอบ]
   price: [string, string, string, string][]; // [ยี่ห้อ, รุ่น, ราคาตัดสด, ราคาปลีก]
-  branchStock: [string, string][]; // [สาขา, ชื่อสินค้า] เฉพาะที่มีของ
+  branchStock: [string, string, number?][]; // [สาขา, ชื่อสินค้า, จำนวน] เฉพาะที่มีของ
+  warehouseQty?: Record<string, Record<string, number>>; // {พื้นที่: {ชื่อสินค้า: จำนวน}} (Code.gs รุ่นใหม่)
   warehouseStock: string[]; // ชื่อสินค้าที่ 3 คลังรวมกันมีของ
   warehouses?: Record<string, string[]>; // ชื่อสินค้าที่มีของ แยกตามพื้นที่ (Code.gs รุ่นใหม่)
   skus?: [string, string][]; // [SKU, ชื่อสินค้า] จากแท็บ "รหัสสินค้า" (ไม่บังคับ)

@@ -65,7 +65,7 @@ export function buildContext(
   const branchBody = !tokens.length
     ? NO_MODEL
     : branch.length
-      ? csv(["สาขา", "ชื่อสินค้า"], branch)
+      ? csv(["สาขา", "ชื่อสินค้า"], branch.map(([b, name]) => [b, name]))
       : NOT_FOUND;
 
   // FAQ ส่งแค่ ข้อ/หมวด/คำถาม — ไม่ส่งคำตอบ (โค้ดดึงคำตอบจากชีทส่งเอง AI จึงพิมพ์เลขบัญชีเองไม่ได้)

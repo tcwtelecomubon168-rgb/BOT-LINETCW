@@ -5,6 +5,7 @@ import { byWifi, variantAskReply, withoutT } from "./cut-variant";
 import type { BotData } from "./data";
 import { CUT } from "./kantharalak";
 import { branchNames, composeStock, hasColor, modelNames, wantedColor } from "./stock-location";
+import { branchQty, st } from "./stock-qty";
 
 const BRANCH_WORD = /สาขา|หน้าร้าน|lotus|โลตัส|big\s?c|บิ๊กซี|บิกซี|central|เซ็นทรัล|เซนทรัล/i;
 const ASKS = /มีของ|มีสินค้า|มีสต๊อก|มีไหม|มีมั้ย|มีมั๊ย|มีป่าว|มีบ้าง|สาขาไหน|ไหนมี|มีสี|สีอะไร|สีไหน/;
@@ -52,7 +53,9 @@ export function branchStockAnswer(
     return missing ? { reply: missing, product: cleaned } : undefined;
   }
 
-  const rows = data.branchStock.map(([branch, name]) => [branch, withoutT(name)]);
+  const rows = data.branchStock.map(
+    ([branch, name, qty]): [string, string, number?] => [branch, withoutT(name), qty],
+  );
   const options = Array.from(new Set(colored.map(withoutT)));
   // มีหลายแบบ → ให้เลือกก่อน (กฎร้าน: ไม่เลือกสี/ความจุแทนลูกค้า)
   if (options.length > 1) return { reply: variantAskReply(options), product: cleaned };
@@ -64,6 +67,6 @@ export function branchStockAnswer(
     named.length && !here.length
       ? `สาขา ${named.join(", ")} ตอนนี้ไม่มี ${product} ค่ะ\nมีที่สาขา`
       : `${product} มีที่สาขา`;
-  const list = (here.length ? here : have).map((b) => `- ${b}`).join("\n");
+  const list = (here.length ? here : have).map((b) => `- ${b}${st(branchQty(rows, b, product))}`).join("\n");
   return { reply: `${head}\n${list}\nคุณลูกค้าต้องการตัดจากสาขาไหนคะ`, product: cleaned };
 }

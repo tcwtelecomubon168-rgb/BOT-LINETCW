@@ -439,6 +439,7 @@ function buildData_() {
     branchStock: parseBranchStock_(grid_(SHEET_NAMES.branch, problems), problems),
     warehouseStock: warehouse.all,
     warehouses: warehouse.byArea,
+    warehouseQty: warehouse.qty,
     skus: parseSkus_(problems),
     tacs: codes.tacs,
     serials: codes.serials,
@@ -624,7 +625,7 @@ function parsePrice_(grid, problems) {
   return out;
 }
 
-// สต๊อกสาขา → [สาขา, ชื่อสินค้า] เฉพาะผลรวม > 0 ตัด "RT-" ออก ไม่ส่งจำนวน
+// สต๊อกสาขา → [สาขา, ชื่อสินค้า, จำนวน] เฉพาะผลรวม > 0 ตัด "RT-" ออก · แถวซ้ำรวมจำนวนกัน
 function parseBranchStock_(grid, problems) {
   if (!grid || !grid.length) return [];
   const name = SHEET_NAMES.branch;
@@ -650,19 +651,26 @@ function parseBranchStock_(grid, problems) {
       product = '';
     }
     if (trim_(grid[r][p])) product = trim_(grid[r][p]);
-    if (!branch || !product || !(toNum_(grid[r][q]) > 0)) continue;
-    if (seen[branch + '|' + product]) continue;
-    seen[branch + '|' + product] = true;
-    out.push([branch, product]);
+    const n = toNum_(grid[r][q]);
+    if (!branch || !product || !(n > 0)) continue;
+    const key = branch + '|' + product;
+    if (seen[key]) {
+      seen[key][2] += n;
+      continue;
+    }
+    seen[key] = [branch, product, n];
+    out.push(seen[key]);
   }
   return out;
 }
 
-// all = รายชื่อสินค้าที่ 3 คลังรวมกันมีของ · byArea = รายชื่อที่มีของแยกตามพื้นที่ (ไม่ส่งจำนวน)
+// all = รายชื่อสินค้าที่ 3 คลังรวมกันมีของ · byArea = รายชื่อที่มีของแยกตามพื้นที่
+// qty = จำนวนของแต่ละพื้นที่ {พื้นที่: {ชื่อสินค้า: จำนวน}}
 function parseWarehouseStock_(problems) {
   const totals = {};
   const order = [];
   const byArea = {};
+  const qty = {};
   SHEET_NAMES.warehouses.forEach(function (sheetName) {
     const grid = grid_(sheetName, problems);
     if (!grid || !grid.length) return;
@@ -682,12 +690,16 @@ function parseWarehouseStock_(problems) {
       const n = toNum_(grid[r][q]);
       totals[product] += n > 0 ? n : 0;
     }
-    byArea[sheetName.replace('สต๊อกคลัง', '')] = Object.keys(areaTotals).filter(function (k) {
+    const area = sheetName.replace('สต๊อกคลัง', '');
+    byArea[area] = Object.keys(areaTotals).filter(function (k) {
       return areaTotals[k] > 0;
     });
+    qty[area] = {};
+    byArea[area].forEach(function (k) { qty[area][k] = areaTotals[k]; });
   });
   return {
     all: order.filter(function (n) { return totals[n] > 0; }),
     byArea: byArea,
+    qty: qty,
   };
 }

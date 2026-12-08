@@ -4,6 +4,7 @@ import type { messagingApi } from "@line/bot-sdk";
 import { brandPaint } from "./brand-color";
 import { branchPickText } from "./cut-branch";
 import { chunk, flexPages } from "./card-pages";
+import { withoutSt } from "./stock-qty";
 import { COLOR_PREFIX, colorPickText, VARIANT_HEAD, variantPickText } from "./cut-variant";
 
 const GREEN = "#1B7F3B";
@@ -108,6 +109,6 @@ export function cutBranchCard(reply: string): messagingApi.FlexMessage | undefin
       : []),
     { type: "text", text: title, size: "sm", color: "#888888", margin: missing ? "md" : "none" },
   ];
-  const rows = branches.map((b) => ({ label: b, send: branchPickText(b, product) }));
+  const rows = branches.map((b) => ({ label: b, send: branchPickText(withoutSt(b), product) }));
   return card(reply, product, intro, rows, question);
 }

@@ -4,6 +4,7 @@ import type { GeminiResult } from "./gemini";
 import { brandOf, parseSpec, ramFits } from "./image-match";
 import { beforeColor } from "./sku-match";
 import { findInStock } from "./stock";
+import { st } from "./stock-qty";
 
 export const AREA_ORDER = ["อุบล", "สุรินทร์", "ร้อยเอ็ด"];
 const MAX_PRODUCTS = 5;
@@ -31,6 +32,20 @@ function areaStocks(data: BotData, area?: string): [string, Set<string>][] {
   ]);
 }
 
+// รายชื่อสีพร้อมจำนวน เช่น "Black ST 3, Blue ST 1" · ชื่อสินค้าไม่มีสี = ""
+function colorTotals(items: [string, number?][]): string {
+  const colors = new Map<string, { color: string; qty: number }>();
+  for (const [name, qty] of items) {
+    const color = colorOf(name);
+    if (!color) continue;
+    const found = colors.get(color.toLowerCase()) ?? { color, qty: 0 };
+    colors.set(color.toLowerCase(), { color: found.color, qty: found.qty + (qty ?? 0) });
+  }
+  return Array.from(colors.values())
+    .map((c) => `${c.color}${st(c.qty)}`)
+    .join(", ");
+}
+
 // names = ชื่อสินค้าในสต๊อกที่มีของ → ข้อความแยกตามรุ่นและพื้นที่ · ทำไม่ได้ = undefined
 export function stockLines(data: BotData, names: string[], area?: string): string | undefined {
   const areas = areaStocks(data, area);
@@ -48,12 +63,9 @@ export function stockLines(data: BotData, names: string[], area?: string): strin
     for (const [areaName, stock] of areas) {
       const here = list.filter((n) => stock.has(n));
       if (!here.length) continue;
-      const colors = new Map<string, string>();
-      for (const n of here) {
-        const color = colorOf(n);
-        if (color) colors.set(color.toLowerCase(), color);
-      }
-      lines.push(`สต๊อก${areaName}: ${Array.from(colors.values()).join(", ") || "มีสินค้า"}`);
+      const qty = data.warehouseQty?.[areaName];
+      const colors = colorTotals(here.map((n) => [n, qty?.[n]]));
+      lines.push(`สต๊อก${areaName}: ${colors || `มีสินค้า${st(here.reduce((sum, n) => sum + (qty?.[n] ?? 0), 0))}`}`);
     }
     if (lines.length) blocks.push(`${title} มีสินค้าค่ะ\n${lines.join("\n")}`);
   }
@@ -115,7 +127,7 @@ const EXACT_COLORS: Record<string, string> = { matte: "ดำ", titanium: "เ�
 // ไม่มีในคลัง แต่มีที่สาขา → บอกสาขาและสีที่มี
 export function branchLines(data: BotData, names: string[]): string | undefined {
   const wanted = new Set(names);
-  const groups = new Map<string, [string, string][]>();
+  const groups = new Map<string, [string, string, number?][]>();
   for (const row of data.branchStock) {
     if (!wanted.has(row[1])) continue;
     const key = groupKey(row[1]);
@@ -124,18 +136,16 @@ export function branchLines(data: BotData, names: string[]): string | undefined 
   if (!groups.size || groups.size > MAX_PRODUCTS) return undefined;
 
   const blocks = Array.from(groups.values()).map((rows) => {
-    const branches = new Map<string, Map<string, string>>();
-    for (const [branch, name] of rows) {
-      const colors = branches.get(branch) ?? new Map<string, string>();
-      const color = colorOf(name);
-      if (color) colors.set(color.toLowerCase(), color);
-      branches.set(branch, colors);
+    const branches = new Map<string, [string, number?][]>();
+    for (const [branch, name, qty] of rows) {
+      branches.set(branch, [...(branches.get(branch) ?? []), [name, qty]]);
     }
     const lines = Array.from(branches)
       .slice(0, MAX_BRANCHES)
-      .map(([branch, colors]) => {
-        const list = Array.from(colors.values()).join(", ");
-        return `- ${branch}${list ? `: ${list}` : ""}`;
+      .map(([branch, items]) => {
+        const colors = colorTotals(items);
+        const total = items.reduce((sum, [, qty]) => sum + (qty ?? 0), 0);
+        return `- ${branch}${colors ? `: ${colors}` : st(total)}`;
       });
     if (branches.size > MAX_BRANCHES) {
       lines.push("และสาขาอื่นอีก พิมพ์ชื่อสาขาที่สะดวกได้เลยค่ะ");
@@ -237,10 +247,10 @@ export function addStockLocation(
   return answer ? { ...r, reply: answer, inStock: true } : r;
 }
 
-const ASKS_STOCK = /มีของ|มีสินค้า|มีสต๊อก|มีไหม|มีมั้ย|มีมั๊ย|มีป่าว|มีบ้างไหม|มีสี|สีอะไร|สีไหน|กี่สี/;
+const ASKS_STOCK = /มีของ|มีสินค้า|มีสต๊อก|มีไหม|มีมั้ย|มีมั๊ย|มีป่าว|มีบ้างไหม|มีสี|สีอะไร|สีไหน|กี่สี|ที่ไหนมี|มีที่ไหน|มีอยู่ที่ไหน/;
 const OTHER_TOPIC = /ตัดของ|ตัดสต|ตัดสด|เบิก|สาขา|สั่ง|โอน|บัญชี|ผ่อน|ราคา|เท่าไ|โปร(?!แม)/;
 const FILLER =
-  /สอบถาม|รบกวน|อยากทราบ|ทราบ|สวัสดี|แอดมิน|แอด|ที่|คลัง|สต๊อก|อุบล|สุรินทร์|ร้อยเอ็ด|มีของ|มีสินค้า|มีสีอะไรบ้าง|มีสีอะไร|มีสีไหน|สีอะไรบ้าง|สีอะไร|สีไหนบ้าง|สีไหน|กี่สี|มีบ้างไหม|มีไหม|มีมั้ย|มีมั๊ย|มีป่าว|มี|ของ|ไหม|มั้ย|บ้าง|อยู่|ยัง|ตอนนี้|รุ่น|ความจุ|ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|นะ/g;
+  /สอบถาม|รบกวน|อยากทราบ|ทราบ|สวัสดี|แอดมิน|แอด|ที่ไหนบ้าง|ที่ไหน|ที่|คลัง|สต๊อก|อุบล|สุรินทร์|ร้อยเอ็ด|มีของ|มีสินค้า|มีสีอะไรบ้าง|มีสีอะไร|มีสีไหน|สีอะไรบ้าง|สีอะไร|สีไหนบ้าง|สีไหน|กี่สี|มีบ้างไหม|มีไหม|มีมั้ย|มีมั๊ย|มีป่าว|มี|ของ|ไหม|มั้ย|บ้าง|อยู่|ยัง|ตอนนี้|รุ่น|ความจุ|ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|นะ/g;
 
 // ถามว่ามีของไหมโดยระบุรุ่นชัด → โค้ดตอบเอง (คลังก่อน ไม่มีจึงดูสาขา)
 // มีคำอื่นปน/ไม่พบ → ให้ AI ตามเดิม
