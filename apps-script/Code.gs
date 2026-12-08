@@ -186,7 +186,43 @@ function shopLoose_(s) {
   return String(s).toLowerCase().replace(/[็-์\s.\-_()\/]/g, '');
 }
 
-// ไม่ต้องพิมพ์ชื่อครบ: ตรงบางส่วน → มีครบทุกคำ (สลับลำดับได้) → พิมพ์แค่รหัสร้าน
+// ชื่อร้านภาษาอังกฤษแต่พิมพ์คำอ่านไทย เช่น "เจเจโฟน" = JJPHONE → แปลงเป็นคำอ่านไทยทั้งสองฝั่งแล้วเทียบ
+const SHOP_WORDS = [
+  [/phone|fone/g, 'โฟน'],
+  [/mobile/g, 'โมบาย'],
+  [/service/g, 'เซอร์วิส'],
+  [/apple/g, 'แอปเปิล'],
+  [/angie/g, 'แองจี้'],
+  [/lotus/g, 'โลตัส'],
+  [/dr(?![a-z])|ด็?อกเตอร์/g, 'ดร'],
+];
+const LETTER_NAMES = {
+  a: 'เอ', b: 'บี', c: 'ซี', d: 'ดี', e: 'อี', f: 'เอฟ', g: 'จี', h: 'เอช', i: 'ไอ', j: 'เจ',
+  k: 'เค', l: 'แอล', m: 'เอ็ม', n: 'เอ็น', o: 'โอ', p: 'พี', q: 'คิว', r: 'อาร์', s: 'เอส', t: 'ที',
+  u: 'ยู', v: 'วี', w: 'ดับเบิลยู', x: 'เอ็กซ์', y: 'วาย', z: 'แซด',
+};
+function shopSound_(s) {
+  let t = String(s).toLowerCase();
+  SHOP_WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); });
+  // ตัวย่อ (ไม่เกิน 4 ตัว) อ่านทีละตัวอักษร · คำยาวที่ไม่รู้จักคงไว้
+  t = t.replace(/[a-z]+/g, function (w) {
+    return w.length > 4 ? w : w.split('').map(function (c) { return LETTER_NAMES[c]; }).join('');
+  });
+  return shopLoose_(t).replace(/โมบายล/g, 'โมบาย');
+}
+
+// prefix = เฉพาะร้านที่คำอ่านขึ้นต้นตรงกัน ("ทีโฟน" ต้องไม่ติด BT PHONE)
+function soundShops_(all, name, prefix) {
+  const query = trim_(name).replace(/^ร้าน/, '');
+  if (shopLoose_(query).length < 3) return [];
+  const sound = shopSound_(query);
+  return all.filter(function (x) {
+    const at = shopSound_(shopLabel_(x).replace(/^ร้าน/, '')).indexOf(sound);
+    return prefix ? at === 0 : at >= 0;
+  });
+}
+
+// ไม่ต้องพิมพ์ชื่อครบ: ตรงบางส่วน → มีครบทุกคำ (สลับลำดับได้) → คำอ่านไทยของชื่ออังกฤษ → พิมพ์แค่รหัสร้าน
 function partialShops_(all, name) {
   const query = shopLoose_(trim_(name).replace(/^ร้าน/, ''));
   if (query.length < 3) return [];
@@ -201,6 +237,7 @@ function partialShops_(all, name) {
       });
     }
   }
+  if (!found.length) found = soundShops_(all, name);
   if (!found.length) {
     const code = trim_(name).replace(/^F-/i, '').toUpperCase();
     found = all.filter(function (x) { return shopCode_(x) === code; });
@@ -238,6 +275,13 @@ function shopStock_(name, code) {
   let found = all.filter(function (x) { return x.toLowerCase() === full; });
   if (!found.length) found = all.filter(function (x) { return shopKey_(x) === query; });
   if (!found.length) found = partialShops_(all, name);
+  // พิมพ์ไทยล้วน และมีร้านชื่ออังกฤษที่อ่านเหมือนกันด้วย (เจเจโฟน / JJPHONE) → ให้เลือก
+  const typedFull = all.some(function (x) { return x.toLowerCase() === full; });
+  if (!typedFull && !/[a-z]/i.test(name)) {
+    soundShops_(all, name, true).forEach(function (x) {
+      if (/[a-z]/i.test(shopLabel_(x)) && found.indexOf(x) < 0) found.push(x);
+    });
+  }
   if (code) {
     found = found.filter(function (x) { return shopCode_(x) === String(code).toUpperCase(); });
   }
