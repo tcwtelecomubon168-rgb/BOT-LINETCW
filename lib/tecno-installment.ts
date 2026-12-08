@@ -1,7 +1,45 @@
-// ขอตารางผ่อน/โปร S-Leasing ของ TECNO → ส่งภาพตาราง 3 หน้า
+// ขอตารางผ่อน/โปร S-Leasing ของ TECNO → การ์ดเลื่อนข้าง 3 หน้า แตะภาพเปิดตัวเต็ม
 // ภาพเป็นไฟล์คงที่: โปรเปลี่ยนต้องเปลี่ยนไฟล์ใน public/ และใช้ชื่อไฟล์ใหม่ (กัน LINE จำภาพเก่า)
-export const TECNO_TABLE_PATHS = [1, 2, 3].map((page) => `/tecno-sleasing-20261116-${page}.jpg`);
+// แต่ละหน้ามี 2 ไฟล์: ตัวเต็ม (-N.jpg) และตัวย่อสูง 1024 (-N-card.jpg) เพราะการ์ดรับภาพไม่เกิน 1024px
+import type { messagingApi } from "@line/bot-sdk";
+
+const PAGES = [1, 2, 3];
+const FILE = "/tecno-sleasing-20261116";
 export const TECNO_TABLE_NOTE = "(ส่งภาพตารางผ่อน TECNO)";
+
+export const tecnoTableCard = (baseUrl: string): messagingApi.FlexMessage => ({
+  type: "flex",
+  altText: "โปรผ่อน S-Leasing TECNO",
+  contents: {
+    type: "carousel",
+    contents: PAGES.map((page): messagingApi.FlexBubble => ({
+      type: "bubble",
+      size: "giga",
+      hero: {
+        type: "image",
+        url: `${baseUrl}${FILE}-${page}-card.jpg`,
+        size: "full",
+        aspectRatio: "724:1024",
+        aspectMode: "cover",
+        action: { type: "uri", label: "ดูภาพเต็ม", uri: `${baseUrl}${FILE}-${page}.jpg` },
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        paddingAll: "8px",
+        contents: [
+          {
+            type: "text",
+            text: `หน้า ${page}/${PAGES.length} · แตะภาพเพื่อดูเต็ม`,
+            size: "xs",
+            color: "#888888",
+            align: "center",
+          },
+        ],
+      },
+    })),
+  },
+});
 
 const TECNO =
   /tecno|เท[คก]\s*โน(?!โลยี)|(?<![a-z])(?:pova|camon|spark|mega\s*pad|pop\s*20)|โพวา|คาม[่]?อน|สปาร์ค|เมกา\s*แพด/i;

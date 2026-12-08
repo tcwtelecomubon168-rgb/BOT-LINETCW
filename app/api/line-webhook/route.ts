@@ -53,7 +53,7 @@ import {
 } from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
-import { asksTecnoInstallment, TECNO_TABLE_NOTE, TECNO_TABLE_PATHS } from "@/lib/tecno-installment";
+import { asksTecnoInstallment, TECNO_TABLE_NOTE, tecnoTableCard } from "@/lib/tecno-installment";
 import { needsThaiReading, thaiReadings } from "@/lib/shop-reading";
 import { brandStockCards, ofBrand, parseBrandStock, splitShopBrand, type StockBrand } from "@/lib/brand-stock";
 import { tabletListReply } from "@/lib/tablet-list";
@@ -588,19 +588,10 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     return;
   }
 
-  // ขอตารางผ่อน/โปร TECNO → ส่งภาพตาราง 3 หน้า
+  // ขอตารางผ่อน/โปร TECNO → การ์ดภาพเลื่อนข้าง 3 หน้า
   if (asksTecnoInstallment(text)) {
     console.log(JSON.stringify({ intent: "price_list", topic: "tecno_installment", by: "code" }));
-    const messages = TECNO_TABLE_PATHS.map((path) => ({
-      type: "image" as const,
-      originalContentUrl: `${baseUrl}${path}`,
-      previewImageUrl: `${baseUrl}${path}`,
-    }));
-    try {
-      await lineClient.replyMessage({ replyToken: token, messages });
-    } catch (e) {
-      console.error("reply failed", userId, String(e));
-    }
+    await reply(token, userId, "", undefined, tecnoTableCard(baseUrl));
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", TECNO_TABLE_NOTE);
     return;
