@@ -23,6 +23,7 @@ import { lineClient } from "@/lib/line";
 import { buildContext, detectArea } from "@/lib/context";
 import { addStockLocation, stockAnswer } from "@/lib/stock-location";
 import { getBotData } from "@/lib/data";
+import { branchStockAnswer } from "@/lib/branch-ask";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
@@ -725,7 +726,9 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   const priced = payType ? undefined : priceAnswer(data.price, text, history);
   // ถามว่ามีของไหมโดยระบุรุ่นชัด → โค้ดตอบสีและสต๊อกที่มีของ
   const stocked =
-    priced || payType ? undefined : stockAnswer(data, text, detectArea(text, history));
+    priced || payType
+      ? undefined
+      : (stockAnswer(data, text, detectArea(text, history)) ?? branchStockAnswer(data, text));
   // ขอตัดของที่บอกรุ่นชัด → โค้ดถามสี/ความจุ/สาขาเอง
   const cut = payType ? undefined : cutRequest(text, history, data.branchStock);
   let r: GeminiResult;

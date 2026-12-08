@@ -95,10 +95,16 @@ function byColor(options: string[], message: string): string[] {
 export const colorPickText = (color: string, title: string) => `เลือกสี ${color}\n${title}`;
 export const COLOR_PICK = /^เลือกสี (.+)\n(.+)$/;
 
+// ลูกค้าบอก Wi-Fi → ไม่เอารุ่นใส่ซิม
+const CELLULAR = /(?<![a-z0-9])(?:5g|4g|lte|cellular)(?![a-z0-9])/i;
+export function byWifi(options: string[], message: string): string[] {
+  return /wi-?fi/i.test(message) ? options.filter((n) => !CELLULAR.test(head(n))) : [];
+}
+
 // กรองตามที่ลูกค้าบอก (ข้อความใหม่สุดก่อน) · said = ข้อความของลูกค้าในคำขอนี้
 export function narrow(options: string[], said: string[]): string[] {
   let left = options;
-  for (const filter of [byCapacity, byColor]) {
+  for (const filter of [byWifi, byCapacity, byColor]) {
     for (const message of said) {
       const lines = message.split("\n").map(norm);
       const exact = left.find((n) => lines.includes(norm(n)));

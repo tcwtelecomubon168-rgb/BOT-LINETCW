@@ -104,7 +104,7 @@ export function wantedColor(text: string, product = ""): WantedColor | undefined
   return english ? { label: english, words: [english.toLowerCase()] } : undefined;
 }
 
-const hasColor = (name: string, wanted: WantedColor) => {
+export const hasColor = (name: string, wanted: WantedColor) => {
   // "Midnight Grey/Blue" ไม่ใช่สีดำ
   const color = colorOf(name).toLowerCase().replace(/midnight(?=\s+(grey|gray|blue))/, "");
   return wanted.words.some((w) => color.includes(w)) || EXACT_COLORS[color] === wanted.label;

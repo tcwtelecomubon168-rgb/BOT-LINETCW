@@ -49,7 +49,9 @@ export function parseSpec(name: string): Spec {
     .replace(/\(\s*(\d\.\d|20\d\d)\s*\)/g, " ") // (2.8) (2024)
     // ร้านยืนยัน: รุ่นที่มีตัว T เดี่ยว (5G T, LTE T, Y05 T) ราคาเท่ารุ่นปกติ · "T20", "15T" ไม่ตัด
     .replace(/\s+t(?=\s*\(|\s+\d|\s*$)/g, " ")
-    .replace(/\s*(?<![a-z])plus(?![a-z])/g, "+"); // "Pro Plus" = "Pro+"
+    .replace(/\s*(?<![a-z])plus(?![a-z])/g, "+") // "Pro Plus" = "Pro+"
+    // "A11 Plus 6/128": คั่น "+" ของชื่อรุ่นไว้ ไม่ให้ถูกอ่านรวมกับความจุเป็น "11+6"
+    .replace(/(?<=[a-z]\d+)\+(?=\s+\d+\s*(?:gb|g)?\s*[+/]\s*\d)/g, "+,");
 
   let ram: number | undefined;
   let storage: number | undefined;
