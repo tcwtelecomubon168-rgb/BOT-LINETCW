@@ -49,7 +49,9 @@ import {
   IPHONE_TABLE_PATH,
 } from "@/lib/installment";
 import {
+  asksCommissionDay,
   asksIphoneCommission,
+  COMMISSION_DAY_REPLY,
   IPHONE_COMMISSION_NOTE,
   IPHONE_COMMISSION_PATH,
 } from "@/lib/commission";
@@ -541,6 +543,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     else await reply(token, userId, answer);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", answer);
+    return;
+  }
+
+  // จ่ายค่าคอมวันไหน → รอบการจ่าย (ต้องอยู่ก่อนกฎเรื่องชำระเงินและผ่อน)
+  if (asksCommissionDay(text)) {
+    console.log(JSON.stringify({ intent: "faq", topic: "commission_day", by: "code" }));
+    await reply(token, userId, COMMISSION_DAY_REPLY);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", COMMISSION_DAY_REPLY);
     return;
   }
 
