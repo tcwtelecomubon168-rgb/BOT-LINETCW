@@ -64,6 +64,7 @@ import { tabletListReply } from "@/lib/tablet-list";
 import {
   fetchShopStock,
   parseShopCodeReply,
+  parseLooseShopStock,
   parseShopStockCommand,
   SHOP_CODE_WRONG,
   shopCodeAsk,
@@ -372,7 +373,14 @@ async function replyBrandStock(
 }
 
 // false = ไม่ใช่ชื่อร้าน (เช่น "ขอสต๊อก A07") ให้เข้าขั้นตอนปกติ
-async function replyShopStock(token: string, userId: string, text: string, name: string) {
+// onlyIfFound: พิมพ์ไม่ครบรูปแบบคำสั่ง → ตอบเมื่อพบร้านจริงเท่านั้น ไม่พบก็ให้ขั้นตอนปกติทำต่อ
+async function replyShopStock(
+  token: string,
+  userId: string,
+  text: string,
+  name: string,
+  onlyIfFound = false,
+) {
   if (!name) {
     await reply(token, userId, SHOP_NAME_ASK);
     pushHistory(userId, "user", text);
@@ -405,6 +413,7 @@ async function replyShopStock(token: string, userId: string, text: string, name:
       brand = split?.brand;
     }
   }
+  if (onlyIfFound && (!result || result.status === "none")) return false;
   console.log(JSON.stringify({ intent: "shop_stock", status: result?.status ?? "error" }));
   // ดึงไม่ได้ หรือไม่พบร้านแต่ดูเหมือนชื่อสินค้า
   if (!result) return false;
@@ -502,6 +511,9 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // ขอสต๊อก + ชื่อร้าน → ส่งสต๊อกของร้านตัวแทนนั้น
   const shopName = parseShopStockCommand(text);
   if (shopName !== undefined && (await replyShopStock(token, userId, text, shopName))) return;
+
+  const looseShop = shopName === undefined ? parseLooseShopStock(text) : undefined;
+  if (looseShop && (await replyShopStock(token, userId, text, looseShop, true))) return;
 
   const shopPick = parseShopCodeReply(text, getHistory(userId));
   if (shopPick && (await replyShopCode(token, userId, text, shopPick))) return;

@@ -13,10 +13,23 @@ export function parseShopStockCommand(text: string): string | undefined {
     .trim()
     .match(/^(?:(?:ขอ|ข้อ|ขอร)\s*(?:(?:เช[็๊]?[คก]|ดู)\s*)?สต๊อก|(?:เช[็๊]?[คก]|ดู)\s*สต๊อก(?=\s*ร้าน))\s*(.*)$/);
   if (!m) return undefined;
-  return m[1]
+  return shopPart(m[1]);
+}
+
+const shopPart = (s: string) =>
+  s
     .replace(/(?:ด้วย|หน่อย|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|นะ)+\s*$/g, "")
     .replace(/^(?:ของ)?\s*(?:ร้าน)?\s*[:：]?\s*/, "")
     .trim();
+
+// "เช็คสต๊อกหนึ่ง" (ไม่มีคำว่า ขอ / ร้าน) → ชื่อร้านที่น่าจะพิมพ์ · ใช้ได้เมื่อค้นแล้วพบร้านจริงเท่านั้น
+// ข้อความที่ดูเป็นชื่อรุ่น/ตัวเลข/สี ไม่ลอง (ปล่อยให้ขั้นตอนปกติตอบ)
+const LOOKS_PRODUCT =
+  /iphone|ipad|samsung|oppo|vivo|realme|honor|redmi|xiaomi|poco|tecno|infinix|zte|ไอโฟน|ไอแพด|ซัมซุง|ออปโป้|วีโว่|เรียลมี|ฮอนเนอร์|สี|ราคา|รุ่น|ทั้งหมด|ทุก/i;
+export function parseLooseShopStock(text: string): string | undefined {
+  const m = text.trim().match(/^(?:เช[็๊]?[คก]|ดู)\s*สต๊อก\s*(.+)$/);
+  const name = m ? shopPart(m[1]) : "";
+  return name.length >= 2 && !LOOKS_PRODUCT.test(name) ? name : undefined;
 }
 
 // พิมพ์รหัสมาพร้อมชื่อร้าน เช่น บ้านมือถือ ANHP · ANHP บ้านมือถือ (มีหรือไม่มี F- ก็ได้)
