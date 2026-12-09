@@ -97,6 +97,7 @@ import { chosenZone, needsZoneAsk, ZONE_ASK_REPLY, ZONE_BRANCHES } from "@/lib/k
 import {
   imagePriceEnabled,
   isBareCashCut,
+  isBarePriceAsk,
   readBoxLabel,
   rememberImage,
   takeImages,
@@ -188,6 +189,7 @@ async function replyFromImage(
   text: string,
   images: string[],
   productOnly = false,
+  withRetail = false, // ลูกค้าถามแค่ "ราคา" → แจ้งทั้งราคาตัดสดและราคาปลีก
 ) {
   const data = await getBotData();
   if (!data) {
@@ -228,8 +230,9 @@ async function replyFromImage(
 ${note}`
     : CASH_PRICE_ASK_REPLY;
   // พบราคา → ส่งเป็นการ์ด (ข้อความ answer ใช้เก็บในประวัติแชท)
-  if (row) await reply(token, userId, "", undefined, cashPriceCard(row[0], row[1], row[2], note));
-  else await reply(token, userId, answer);
+  if (row) {
+    await reply(token, userId, "", undefined, cashPriceCard(row[0], row[1], row[2], note, withRetail ? row[3] : undefined));
+  } else await reply(token, userId, answer);
   // ใส่ชื่อรุ่นในประวัติ เพื่อให้คำถามต่อเนื่องรู้ว่าคุยรุ่นไหน
   pushHistory(userId, "user", row ? `ตัดสด ${row[1]}` : text);
   pushHistory(userId, "admin", answer);
@@ -739,6 +742,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     const talked = history.some((h) => h.role === "user" && queryTokens(h.text).length > 0);
     if (!talked && !asksCashPriceWithoutModel(text, history)) {
       pushHistory(userId, "user", text);
+      return;
+    }
+  }
+
+  // ส่งรูปกล่องแล้วถามแค่ "ขอราคา" → อ่านฉลาก แจ้งราคาตัดสดและราคาปลีก
+  if (imagePriceEnabled(userId) && isBarePriceAsk(text)) {
+    const images = takeImages(userId);
+    if (images.length) {
+      await replyFromImage(token, userId, text, images, false, true);
       return;
     }
   }

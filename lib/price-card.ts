@@ -10,10 +10,11 @@ export function cashPriceCard(
   model: string,
   cash: string,
   note: string,
+  retail?: string, // มี = ลูกค้าถามราคาเฉย ๆ → แสดงราคาปลีกด้วย
 ): messagingApi.FlexMessage {
   const message: messagingApi.FlexMessage = {
     type: "flex",
-    altText: `${model} ราคาตัดสด ${cash} บาท`.slice(0, 400),
+    altText: `${model} ราคาตัดสด ${cash} บาท${retail ? ` ราคาปลีก ${retail} บาท` : ""}`.slice(0, 400),
     contents: {
       type: "bubble",
       size: "mega",
@@ -22,7 +23,7 @@ export function cashPriceCard(
         layout: "vertical",
         backgroundColor: GREEN,
         paddingAll: "14px",
-        contents: [{ type: "text", text: "ราคาตัดสด", color: "#FFFFFF", weight: "bold", size: "lg" }],
+        contents: [{ type: "text", text: retail ? "ราคาสินค้า" : "ราคาตัดสด", color: "#FFFFFF", weight: "bold", size: "lg" }],
       },
       body: {
         type: "box",
@@ -32,7 +33,11 @@ export function cashPriceCard(
         contents: [
           ...(brand ? [{ type: "text" as const, text: brand, size: "sm" as const, color: "#888888" }] : []),
           { type: "text", text: model, size: "lg", weight: "bold", color: "#222222", wrap: true },
-          { type: "text", text: `${cash} บาท`, size: "3xl", weight: "bold", color: GREEN, align: "center", margin: "lg" },
+          ...(retail ? [{ type: "text" as const, text: "ราคาตัดสด", size: "sm" as const, color: "#888888", margin: "lg" as const }] : []),
+          { type: "text", text: `${cash} บาท`, size: "3xl", weight: "bold", color: GREEN, align: "center", margin: retail ? "sm" : "lg" },
+          ...(retail
+            ? [{ type: "text" as const, text: `ราคาปลีก ${retail} บาท`, size: "md" as const, color: "#444444", align: "center" as const, margin: "md" as const }]
+            : []),
           { type: "separator", margin: "lg" },
           { type: "text", text: note, size: "xs", color: "#888888", wrap: true, margin: "md" },
         ],

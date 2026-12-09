@@ -67,6 +67,14 @@ export function isBareCashCut(text: string, history: HistoryItem[]): boolean {
   return lastAdmin?.text !== BANK_ASK_REPLY;
 }
 
+// "ขอราคา" "ราคาเท่าไหร่" ที่ไม่มีชื่อรุ่น (ไม่มีคำว่าตัดสด) · ใช้เมื่อส่งรูปกล่องมาก่อน
+export function isBarePriceAsk(text: string): boolean {
+  if (text.includes("ตัดสด") || text.trim().length > 40) return false;
+  if (!/ราคา|เท่าไหร่|เท่าไร|กี่บาท/.test(text)) return false;
+  if (/โอน|บัญชี|แล้ว|ผ่อน|ดาวน์|ไฟแนนซ์|ตัดของ|สาขา|ใบราคา|ตาราง|ค่างวด|ค่าคอม|คอม/.test(text)) return false;
+  return !queryTokens(text).length;
+}
+
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const t = new Promise<never>((_, rej) => {
