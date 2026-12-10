@@ -23,7 +23,8 @@ export function parseImeiText(text: string): { tacs: string[]; cashCut: boolean 
   return { tacs: tacsFrom(numbers), cashCut: text.includes("ตัดสด") };
 }
 
-const priceLine = (row: PriceRow) => `${row[1]} ราคาตัดสด ${row[2]} บาท ค่ะ 😊`;
+const priceLine = (row: PriceRow) =>
+  `${row[1]} ราคาตัดสด ${row[2]} บาท${row[3] ? ` ราคาปลีก ${row[3]} บาท` : ""} ค่ะ 😊`;
 
 type CodeReply = { reply: string; row?: PriceRow; options?: PriceRow[] };
 

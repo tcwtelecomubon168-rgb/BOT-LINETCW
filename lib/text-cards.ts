@@ -105,7 +105,7 @@ function stockCard(reply: string): messagingApi.FlexMessage | undefined {
 }
 
 /* ---------------- ราคาจากเลข IMEI / Serial ---------------- */
-const CODE_PRICE = /^จาก (IMEI|Serial): (.+?) ราคาตัดสด ([\d,]+) บาท ค่ะ ?(?:😊)?\n(.+)$/;
+const CODE_PRICE = /^จาก (IMEI|Serial): (.+?) ราคาตัดสด ([\d,]+) บาท(?: ราคาปลีก ([\d,]+) บาท)? ค่ะ ?(?:😊)?\n(.+)$/;
 const CODE_OPTIONS =
   /^(?:จาก (?:IMEI|Serial) รุ่นนี้มีหลายความจุค่ะ (คุณลูกค้าต้องการความจุไหนคะ)|(รบกวนเลือกความจุจากรายการนี้นะคะ))\n((?:- .+(?:\n|$))+)$/;
 
@@ -121,7 +121,7 @@ const choice = (label: string, send: string): Component =>
 
 function codeCard(reply: string): messagingApi.FlexMessage | undefined {
   const price = reply.match(CODE_PRICE);
-  if (price) return cashPriceCard(`จาก ${price[1]}`, price[2], price[3], price[4]);
+  if (price) return cashPriceCard(`จาก ${price[1]}`, price[2], price[3], price[5], price[4], "ราคาตัดสด");
 
   const options = reply.match(CODE_OPTIONS);
   if (!options) return undefined;

@@ -93,8 +93,15 @@ const SPEC_ASK_CASH = "ต้องการราคาตัดสดตัว
 const specQuestion = (rows: PriceRow[], cashOnly: boolean) =>
   [SPEC_HEAD, ...rows.map((r) => `- ${fullName(r).trim()}`), cashOnly ? SPEC_ASK_CASH : SPEC_ASK].join("\n");
 
-const priceLine = (row: PriceRow, cashOnly: boolean) =>
-  `${fullName(row)} ราคาตัดสด ${row[2]} บาท${cashOnly ? "" : ` ราคาปลีก ${row[3]} บาท`} ค่ะ 😊`;
+// แจ้งทั้งราคาตัดสดและราคาปลีกเสมอ (ถามตัดสด → การ์ดยังหัว "ราคาตัดสด" พร้อมบัญชี ดู asCashCard)
+const priceLine = (row: PriceRow) =>
+  `${fullName(row)} ราคาตัดสด ${row[2]} บาท${row[3] ? ` ราคาปลีก ${row[3]} บาท` : ""} ค่ะ 😊`;
+
+// บริบทที่ลูกค้าถามตัดสด (พิมพ์เอง หรือบอทเพิ่งถามตัดสดไป)
+export function isCashContext(text: string, history: HistoryItem[]): boolean {
+  const last = [...history].reverse().find((h) => h.role === "admin")?.text ?? "";
+  return CASH.test(text) || last === CASH_PRICE_ASK_REPLY || (last.startsWith(SPEC_HEAD) && last.endsWith(SPEC_ASK_CASH));
+}
 
 // คำตอบเลือกรุ่น/สเปค เช่น 4/128 · 128 · pro · pro max · iphone · ธรรมดา · มีคำอื่นปน = undefined
 function pickSpec(rows: PriceRow[], text: string): PriceRow[] | undefined {
@@ -162,7 +169,7 @@ export function priceAnswer(
   const tapped = text.match(/^ราคา(ตัดสด)? (.+)$/);
   const row =
     tapped && price.find((r) => [fullName(r).trim(), r[1].trim()].includes(tapped[2].trim()));
-  if (tapped && row) return priceLine(row, !!tapped[1]);
+  if (tapped && row) return priceLine(row);
 
   // ตอบคำถามสเปคที่บอทเพิ่งถาม
   if (lastAdmin?.text.startsWith(SPEC_HEAD)) {
@@ -176,7 +183,7 @@ export function priceAnswer(
     if (picked) {
       const cashOnly =
         (lastAdmin.text.endsWith(SPEC_ASK_CASH) || CASH.test(text)) && !wantsRetail;
-      return picked.length === 1 ? priceLine(picked[0], cashOnly) : specQuestion(picked, cashOnly);
+      return picked.length === 1 ? priceLine(picked[0]) : specQuestion(picked, cashOnly);
     }
   }
 
@@ -186,6 +193,6 @@ export function priceAnswer(
 
   const rows = findAskedRows(price, text);
   if (!rows) return undefined;
-  const cashOnly = (CASH.test(text) || replyingCash) && !wantsRetail;
-  return rows.length === 1 ? priceLine(rows[0], cashOnly) : specQuestion(rows, cashOnly);
+  const cashOnly = (CASH.test(text) || replyingCash) && !wantsRetail; // ใช้กับคำถามเลือกสเปคเท่านั้น
+  return rows.length === 1 ? priceLine(rows[0]) : specQuestion(rows, cashOnly);
 }

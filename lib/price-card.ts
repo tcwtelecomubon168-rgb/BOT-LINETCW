@@ -139,3 +139,12 @@ export function priceCard(reply: string): messagingApi.FlexMessage | undefined {
   const bubbles = chunk(prices).map((page) => bubble(title, page.flatMap(priceBlock)));
   return brandPaint(flexPages(reply, bubbles)[0], prices.map((p) => p.model).join(" "));
 }
+
+// ลูกค้าถามตัดสดไว้ก่อน แล้วพิมพ์ชื่อรุ่นตาม → การ์ดมีทั้งตัดสดและปลีก แต่ยังเป็นหัว "ราคาตัดสด" (เพื่อต่อท้ายบัญชีรับโอนได้)
+export function asCashCard(card: messagingApi.FlexMessage | undefined): messagingApi.FlexMessage | undefined {
+  const flex = card?.contents;
+  if (!card || !flex || flex.type !== "bubble" || flex.header?.contents[0]?.type !== "text") return card;
+  const [title, ...rest] = flex.header.contents;
+  if (title.type !== "text" || title.text !== "ราคาสินค้า") return card;
+  return { ...card, contents: { ...flex, header: { ...flex.header, contents: [{ ...title, text: "ราคาตัดสด" }, ...rest] } } };
+}

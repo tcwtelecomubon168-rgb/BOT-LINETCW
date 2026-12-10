@@ -14,7 +14,7 @@ import { VARIANT_HEAD } from "@/lib/cut-variant";
 import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
 import { fixTypos } from "@/lib/typos";
-import { priceAnswer } from "@/lib/price-answer";
+import { isCashContext, priceAnswer } from "@/lib/price-answer";
 import { PRICE_LIST_REPLY } from "@/lib/constants";
 import { asksPriceList } from "@/lib/price-list";
 import { asksCashPriceWithoutModel, CASH_PRICE_ASK_REPLY } from "@/lib/cash-price";
@@ -28,7 +28,7 @@ import { qtyView, wantsQty } from "@/lib/stock-qty";
 import { getHistory, pushHistory } from "@/lib/history";
 import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
-import { cashPriceCard, priceCard } from "@/lib/price-card";
+import { asCashCard, cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
 import {
   hasRecentPhoto,
@@ -842,7 +842,11 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // reply ว่าง (intent other หรือ error) → ไม่ส่งอะไร
   if (r.reply) {
     const qr = r.sendFinanceQr ? `${baseUrl}${FINANCE_QR_PATH}` : undefined;
-    const card = qr ? undefined : cutBranchCard(r.reply);
+    // ถามตัดสดไว้ก่อนแล้วตอบชื่อรุ่น → การ์ดตัดสด+ปลีก หัว "ราคาตัดสด" พร้อมบัญชีรับโอน
+    const cashPrice = priced && isCashContext(text, history);
+    const card = qr
+      ? undefined
+      : (cutBranchCard(r.reply) ?? (cashPrice ? asCashCard(priceCard(r.reply)) : undefined));
     await reply(token, userId, card ? "" : r.reply, qr, card);
   }
   pushHistory(userId, "user", text);
