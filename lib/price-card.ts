@@ -10,8 +10,10 @@ export function cashPriceCard(
   model: string,
   cash: string,
   note: string,
-  retail?: string, // มี = ลูกค้าถามราคาเฉย ๆ → แสดงราคาปลีกด้วย
+  retail?: string, // มี = แสดงราคาปลีกใต้ราคาตัดสด
+  title?: string, // หัวการ์ด · "ราคาตัดสด" = ต่อท้ายบัญชีรับโอนได้ (ดู withCashAccount)
 ): messagingApi.FlexMessage {
+  const head = title ?? (retail ? "ราคาสินค้า" : "ราคาตัดสด");
   const message: messagingApi.FlexMessage = {
     type: "flex",
     altText: `${model} ราคาตัดสด ${cash} บาท${retail ? ` ราคาปลีก ${retail} บาท` : ""}`.slice(0, 400),
@@ -23,7 +25,7 @@ export function cashPriceCard(
         layout: "vertical",
         backgroundColor: GREEN,
         paddingAll: "14px",
-        contents: [{ type: "text", text: retail ? "ราคาสินค้า" : "ราคาตัดสด", color: "#FFFFFF", weight: "bold", size: "lg" }],
+        contents: [{ type: "text", text: head, color: "#FFFFFF", weight: "bold", size: "lg" }],
       },
       body: {
         type: "box",
@@ -33,8 +35,8 @@ export function cashPriceCard(
         contents: [
           ...(brand ? [{ type: "text" as const, text: brand, size: "sm" as const, color: "#888888" }] : []),
           { type: "text", text: model, size: "lg", weight: "bold", color: "#222222", wrap: true },
-          ...(retail ? [{ type: "text" as const, text: "ราคาตัดสด", size: "sm" as const, color: "#888888", margin: "lg" as const }] : []),
-          { type: "text", text: `${cash} บาท`, size: "3xl", weight: "bold", color: GREEN, align: "center", margin: retail ? "sm" : "lg" },
+          ...(retail && head !== "ราคาตัดสด" ? [{ type: "text" as const, text: "ราคาตัดสด", size: "sm" as const, color: "#888888", margin: "lg" as const }] : []),
+          { type: "text", text: `${cash} บาท`, size: "3xl", weight: "bold", color: GREEN, align: "center", margin: retail && head !== "ราคาตัดสด" ? "sm" : "lg" },
           ...(retail
             ? [{ type: "text" as const, text: `ราคาปลีก ${retail} บาท`, size: "md" as const, color: "#444444", align: "center" as const, margin: "md" as const }]
             : []),

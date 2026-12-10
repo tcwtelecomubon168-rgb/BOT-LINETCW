@@ -231,7 +231,7 @@ ${note}`
     : CASH_PRICE_ASK_REPLY;
   // พบราคา → ส่งเป็นการ์ด (ข้อความ answer ใช้เก็บในประวัติแชท)
   if (row) {
-    await reply(token, userId, "", undefined, cashPriceCard(row[0], row[1], row[2], note, withRetail ? row[3] : undefined));
+    await reply(token, userId, "", undefined, cashPriceCard(row[0], row[1], row[2], note, row[3], withRetail ? undefined : "ราคาตัดสด"));
   } else await reply(token, userId, answer);
   // ใส่ชื่อรุ่นในประวัติ เพื่อให้คำถามต่อเนื่องรู้ว่าคุยรุ่นไหน
   pushHistory(userId, "user", row ? `ตัดสด ${row[1]}` : text);
