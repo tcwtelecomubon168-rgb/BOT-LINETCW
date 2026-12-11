@@ -43,6 +43,7 @@ import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
 import { stripLongNumbers } from "@/lib/imei";
+import { asksFinanceContact, financeContactCard, financeContactReply, financeList } from "@/lib/finance-contact";
 import { IMEI_NUMBER, sellImeiReply, sellModelText } from "@/lib/sell-imei";
 import {
   asksIphoneInstallment,
@@ -589,6 +590,16 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await reply(token, userId, COMMISSION_DAY_REPLY);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", COMMISSION_DAY_REPLY);
+    return;
+  }
+
+  // ขอเบอร์ติดต่อไฟแนนซ์/สินเชื่อ → การ์ดเบอร์โทร (ต้องอยู่ก่อนกฎเรื่องผ่อน)
+  if (asksFinanceContact(text)) {
+    const names = financeList(text);
+    console.log(JSON.stringify({ intent: "faq", topic: "finance_contact", by: "code", n: names.length }));
+    await reply(token, userId, "", undefined, financeContactCard(names));
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", financeContactReply(names));
     return;
   }
 

@@ -4,7 +4,7 @@ import type { messagingApi } from "@line/bot-sdk";
 import { FINANCES } from "./installment-pay";
 
 // เบอร์แจ้งของแต่ละเจ้า (ร้านแจ้งมา) · ไม่มีเบอร์ = ให้ติดต่อไฟแนนซ์โดยตรง
-const PHONES: Record<string, string[]> = {
+export const PHONES: Record<string, string[]> = {
   "SAMSUNG Vyver": ["02-820-6999"],
   "SAMSUNG KBJ": ["02-481-9444", "1258"],
   "SG+": ["02-028-2828"],
