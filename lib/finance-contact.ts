@@ -6,6 +6,15 @@ import { PHONES } from "./lost-device";
 
 const GREEN = "#1B7F3B";
 
+// สีประจำแต่ละเจ้า (เข้ม = ชื่อและปุ่ม · อ่อน = พื้นกล่อง) ให้แยกออกจากกันได้ในพริบตา
+const COLORS: Record<string, [string, string]> = {
+  "SAMSUNG Vyver": ["#6A1B9A", "#F3E5F5"],
+  "SAMSUNG KBJ": ["#1565C0", "#E3F2FD"],
+  "SG+": ["#E65100", "#FFF3E0"],
+  "S-leasing": ["#00796B", "#E0F2F1"],
+};
+const colorOf = (name: string): [string, string] => COLORS[name] ?? [GREEN, "#E8F5E9"];
+
 const FINANCE_WORD = /ไฟแนนซ์|ไฟแนน|สินเชื่อ|finance|เอส\s*จี|(?<![a-z])sg(?![a-z])|เค\s*บี\s*เจ|ไวเวอร์|vyver|kbj|s[\s-]*leasing|เอส\s*ลีส/i;
 const PHONE_WORD = /เบอร์|โทร|เบอ|คอลเซ็นเตอร์|call\s*center|ติดต่อ/i;
 // ถามเรื่องอื่นที่มีคำเหล่านี้ปนอยู่
@@ -27,20 +36,30 @@ export const financeContactReply = (names: string[]) =>
   ["เบอร์ติดต่อไฟแนนซ์", ...names.map((n) => `- ${n} : ${PHONES[n].join(" หรือ ")}`)].join("\n");
 
 export function financeContactCard(names: string[]): messagingApi.FlexMessage {
-  const rows: messagingApi.FlexComponent[] = names.flatMap((name, i) => [
-    ...(i ? [{ type: "separator" as const, margin: "md" as const }] : []),
-    { type: "text" as const, text: name, weight: "bold" as const, size: "md" as const, wrap: true, margin: i ? "md" : "none" },
-    ...PHONES[name].map(
-      (n): messagingApi.FlexButton => ({
-        type: "button",
-        style: "primary",
-        color: GREEN,
-        height: "sm",
-        margin: "sm",
-        action: { type: "uri", label: `โทร ${n}`, uri: `tel:${n.replace(/-/g, "")}` },
-      }),
-    ),
-  ]);
+  const rows: messagingApi.FlexComponent[] = names.map((name, i): messagingApi.FlexBox => {
+    const [dark, light] = colorOf(name);
+    return {
+      type: "box",
+      layout: "vertical",
+      backgroundColor: light,
+      cornerRadius: "10px",
+      paddingAll: "12px",
+      spacing: "sm",
+      margin: i ? "md" : "none",
+      contents: [
+        { type: "text", text: name, weight: "bold", size: "md", color: dark, wrap: true },
+        ...PHONES[name].map(
+          (n): messagingApi.FlexButton => ({
+            type: "button",
+            style: "primary",
+            color: dark,
+            height: "sm",
+            action: { type: "uri", label: `โทร ${n}`, uri: `tel:${n.replace(/-/g, "")}` },
+          }),
+        ),
+      ],
+    };
+  });
   return {
     type: "flex",
     altText: financeContactReply(names).slice(0, 400),
