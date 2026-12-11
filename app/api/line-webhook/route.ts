@@ -43,6 +43,7 @@ import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
 import { stripLongNumbers } from "@/lib/imei";
+import { IMEI_NUMBER, sellImeiReply, sellModelText } from "@/lib/sell-imei";
 import {
   asksIphoneInstallment,
   IPHONE_TABLE_NOTE,
@@ -654,6 +655,26 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     console.log(JSON.stringify({ intent: "other", topic: "installment", by: "code" }));
     pushHistory(userId, "user", text);
     return;
+  }
+
+  // "ขายเครื่อง ZTE A36e <IMEI>" → ตรวจเลข IMEI กับชีทแล้วตอบราคาตัดสด (เลขเครื่องไม่ลงประวัติ/log/AI)
+  if (text.match(IMEI_NUMBER) && !parseImeiText(text)) {
+    const lastUser = [...getHistory(userId)].reverse().find((h) => h.role === "user")?.text ?? "";
+    if (/ตัดสด|ขายเครื่อง/.test(text) || isBareCashCut(lastUser, [])) {
+      const sheet = await getBotData();
+      const sold = sheet ? sellImeiReply(sheet, text) : undefined;
+      if (sold) {
+        console.log(JSON.stringify({ intent: "price", by: "code", topic: "sell_with_imei", matched: sold.row?.[1] }));
+        const { row, note } = sold;
+        if (row) {
+          await reply(token, userId, "", undefined, cashPriceCard(row[0], row[1], row[2], note ?? "", row[3], "ราคาตัดสด"));
+        } else await reply(token, userId, sold.reply ?? "");
+        const answer = row ? `${row[1]} ราคาตัดสด ${row[2]} บาท ค่ะ 😊` : (sold.reply ?? "");
+        pushHistory(userId, "user", `ตัดสด ${sellModelText(text)}`.trim());
+        pushHistory(userId, "admin", answer);
+        return;
+      }
+    }
   }
 
   // พิมพ์เลข IMEI/Serial + "ตัดสด" → โค้ดค้นราคาเอง (ต้องดักก่อนขั้นตอนอื่น ไม่ให้เลขไปถึง AI)
