@@ -60,6 +60,61 @@ export function menuCard(reply: string): messagingApi.FlexMessage | undefined {
   };
 }
 
+// ขั้นตอนการเช็คเครดิต: เลือกไฟแนนซ์ก่อน (ขั้นตอนต่างกันตามเจ้า)
+export const CREDIT_QUESTION = "ต้องการดูขั้นตอนการเช็คเครดิตของไฟแนนซ์ไหนคะ";
+export const CREDIT_FINANCES = ["SAMSUNG Vyver", "SAMSUNG KBJ", "SG+", "S-Phone By. S-leasing"];
+export const CREDIT_REPLY = [CREDIT_QUESTION, ...CREDIT_FINANCES.map((n) => `- ${n}`)].join("\n");
+const FINANCE_COLORS: Record<string, [string, string]> = {
+  "SAMSUNG Vyver": ["#2E7D32", "#E8F5E9"], // เขียว
+  "SAMSUNG KBJ": ["#E65100", "#FFF3E0"], // ส้ม
+  "SG+": ["#C62828", "#FFEBEE"], // แดง
+  "S-Phone By. S-leasing": ["#1565C0", "#E3F2FD"], // ฟ้าน้ำเงิน
+};
+// ข้อความขั้นตอนของแต่ละเจ้า (ใส่เมื่อร้านส่งขั้นตอนมา) · ไม่มี = ส่งเรื่องให้เจ้าหน้าที่
+const CREDIT_STEPS: Record<string, string> = {};
+const creditPick = (name: string) => `เช็คเครดิต ${name}`;
+
+export function creditPickCard(reply: string): messagingApi.FlexMessage | undefined {
+  if (reply !== CREDIT_REPLY) return undefined;
+  return {
+    type: "flex",
+    altText: reply.slice(0, 400),
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#37474F", // เทาเข้ม ไม่ซ้ำสีของไฟแนนซ์เจ้าใด
+        paddingAll: "14px",
+        contents: [{ type: "text", text: CREDIT_QUESTION, color: "#FFFFFF", weight: "bold", size: "lg", wrap: true }],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        paddingAll: "14px",
+        spacing: "sm",
+        contents: CREDIT_FINANCES.map((name): messagingApi.FlexBox => {
+          const [dark, light] = FINANCE_COLORS[name];
+          return {
+            type: "box",
+            layout: "horizontal",
+            backgroundColor: light,
+            cornerRadius: "6px",
+            paddingAll: "12px",
+            spacing: "sm",
+            action: { type: "message", label: name.slice(0, 20), text: creditPick(name) },
+            contents: [
+              { type: "text", text: name, size: "sm", weight: "bold", color: dark, wrap: true, flex: 1 },
+              { type: "text", text: "เลือก ›", size: "sm", weight: "bold", color: dark, flex: 0, gravity: "center", wrap: false },
+            ],
+          };
+        }),
+      },
+    },
+  };
+}
+
 const STAFF_REPLY = "แอดมินส่งเรื่องให้เจ้าหน้าที่แจ้งรายละเอียดให้นะคะ";
 
 const FOLLOW_UP: Record<string, string> = {
@@ -67,8 +122,8 @@ const FOLLOW_UP: Record<string, string> = {
   เช็คสินค้า: "คุณลูกค้าต้องการเช็คสินค้ารุ่นและความจุไหนคะ",
   ตัดเครื่องสาขา: "คุณลูกค้าต้องการตัดเครื่องรุ่นและความจุไหนคะ",
   แจ้งปัญหาการใช้งานแอพ: APP_INTRO,
+  ขั้นตอนการเช็คเครดิต: CREDIT_REPLY,
   // ยังไม่มีข้อความขั้นตอนจากร้าน → ส่งเรื่องให้เจ้าหน้าที่ตอบ (เปลี่ยนเป็นข้อความขั้นตอนได้ที่นี่)
-  ขั้นตอนการเช็คเครดิต: STAFF_REPLY,
   ล๊อคเครื่อง: STAFF_REPLY,
 };
 
@@ -77,7 +132,6 @@ const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", 
 
 // หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่
 const HANDOFF: Record<string, HandoffReason> = {
-  ขั้นตอนการเช็คเครดิต: "not_in_faq",
   ล๊อคเครื่อง: "not_in_faq",
 };
 
@@ -135,6 +189,14 @@ export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMess
 // กดหัวข้อจากการ์ด (หรือพิมพ์ตรงกับชื่อหัวข้อ) → ถามต่อ · handoff = เหตุผลที่ส่งเรื่องให้เจ้าหน้าที่
 // ไม่ดูประวัติแชท: ประวัติเก็บในหน่วยความจำของเครื่อง Vercel อาจหาย (คนละเครื่องกับที่ส่งการ์ด)
 export function menuFollowUp(text: string): { reply: string; handoff?: HandoffReason; howTo?: HowTo; intro?: string } | undefined {
+  // เลือกไฟแนนซ์จากการ์ดเช็คเครดิต
+  const picked = text.trim().match(/^เช็คเครดิต (.+)$/)?.[1];
+  if (picked && CREDIT_FINANCES.includes(picked)) {
+    const steps = CREDIT_STEPS[picked];
+    return steps
+      ? { reply: steps }
+      : { reply: `แอดมินส่งเรื่องให้เจ้าหน้าที่แจ้งขั้นตอนการเช็คเครดิต ${picked} ให้นะคะ`, handoff: "not_in_faq" };
+  }
   const choice = text.trim().replace(/\s*(ค่ะ|คะ|ครับ|คับ)$/, "");
   if (!FOLLOW_UP[choice]) return undefined;
   // สอบถามราคา → ส่งภาพตัวอย่าง (ประวัติแชทเก็บคำถามรุ่น เพื่อให้พิมพ์ชื่อรุ่นตอบมาก็ได้ราคา)

@@ -30,7 +30,7 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { asCashCard, cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
-import { exampleCard, menuCard, menuFollowUp } from "@/lib/ask-menu";
+import { creditPickCard, exampleCard, menuCard, menuFollowUp } from "@/lib/ask-menu";
 import { isAcknowledgement } from "@/lib/acknowledge";
 import {
   hasRecentPhoto,
@@ -136,7 +136,7 @@ async function reply(
 ) {
   // คำตอบราคา สต๊อก และรายการต่าง ๆ → การ์ด
   if (!card && !imageUrl) {
-    card = priceCard(text) ?? textCard(text) ?? payChannelCard(text) ?? menuCard(text);
+    card = priceCard(text) ?? textCard(text) ?? payChannelCard(text) ?? menuCard(text) ?? creditPickCard(text);
     if (card) text = "";
   }
   // การ์ดราคาตัดสด → ต่อท้ายเลขบัญชีรับโอนจากชีท FAQ

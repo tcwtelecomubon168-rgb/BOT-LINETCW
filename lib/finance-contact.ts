@@ -8,10 +8,11 @@ const GREEN = "#1B7F3B";
 
 // สีประจำแต่ละเจ้า (เข้ม = ชื่อและปุ่ม · อ่อน = พื้นกล่อง) ให้แยกออกจากกันได้ในพริบตา
 const COLORS: Record<string, [string, string]> = {
-  "SAMSUNG Vyver": ["#6A1B9A", "#F3E5F5"],
-  "SAMSUNG KBJ": ["#1565C0", "#E3F2FD"],
-  "SG+": ["#E65100", "#FFF3E0"],
-  "S-leasing": ["#00796B", "#E0F2F1"],
+  // ชุดสีเดียวกับการ์ดเช็คเครดิต (lib/ask-menu.ts) ให้แต่ละเจ้าสีเดียวกันทุกการ์ด
+  "SAMSUNG Vyver": ["#2E7D32", "#E8F5E9"], // เขียว
+  "SAMSUNG KBJ": ["#E65100", "#FFF3E0"], // ส้ม
+  "SG+": ["#C62828", "#FFEBEE"], // แดง
+  "S-leasing": ["#1565C0", "#E3F2FD"], // ฟ้าน้ำเงิน
 };
 const colorOf = (name: string): [string, string] => COLORS[name] ?? [GREEN, "#E8F5E9"];
 
