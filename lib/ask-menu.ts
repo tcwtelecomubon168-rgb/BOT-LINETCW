@@ -5,6 +5,7 @@ import { PRICE_ASK_REPLY } from "./cash-price";
 import type { HandoffReason } from "./handoff";
 
 const GREEN = "#1B7F3B";
+const APP_INTRO = "ลองแก้ปัญหาตามตัวอย่างด้านล่างได้เลยค่ะ หากยังไม่หาย รบกวนแจ้งรายละเอียดพร้อมแนบรูปหน้าจอได้เลยนะคะ";
 const LIGHT = "#E8F3EC";
 
 // สีประจำแต่ละหัวข้อ [สีเข้ม: ตัวอักษร · สีอ่อน: พื้น]
@@ -65,25 +66,25 @@ const FOLLOW_UP: Record<string, string> = {
   สอบถามราคา: PRICE_ASK_REPLY,
   เช็คสินค้า: "คุณลูกค้าต้องการเช็คสินค้ารุ่นและความจุไหนคะ",
   ตัดเครื่องสาขา: "คุณลูกค้าต้องการตัดเครื่องรุ่นและความจุไหนคะ",
-  แจ้งปัญหาการใช้งานแอพ: "รบกวนแจ้งรายละเอียดปัญหาการใช้งานแอพ พร้อมแนบรูปหน้าจอได้เลยนะคะ แอดมินจะส่งเรื่องให้เจ้าหน้าที่ดูแลค่ะ",
+  แจ้งปัญหาการใช้งานแอพ: APP_INTRO,
   // ยังไม่มีข้อความขั้นตอนจากร้าน → ส่งเรื่องให้เจ้าหน้าที่ตอบ (เปลี่ยนเป็นข้อความขั้นตอนได้ที่นี่)
   ขั้นตอนการเช็คเครดิต: STAFF_REPLY,
   ล๊อคเครื่อง: STAFF_REPLY,
 };
 
 // หัวข้อที่ตอบด้วยภาพตัวอย่าง
-const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock", ตัดเครื่องสาขา: "cut" };
+const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock", ตัดเครื่องสาขา: "cut", แจ้งปัญหาการใช้งานแอพ: "app" };
 
 // หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่
 const HANDOFF: Record<string, HandoffReason> = {
-  แจ้งปัญหาการใช้งานแอพ: "app_issue",
   ขั้นตอนการเช็คเครดิต: "not_in_faq",
   ล๊อคเครื่อง: "not_in_faq",
 };
 
 // ตัวอย่างวิธีถามราคา (ภาพจากร้าน) · เปลี่ยนภาพ = ใช้ชื่อไฟล์ใหม่ใน public/ (กัน LINE จำภาพเก่า)
-export type HowTo = "price" | "stock" | "cut";
-const EXAMPLES: Record<HowTo, { files: string[]; alt: string }> = {
+export type HowTo = "price" | "stock" | "cut" | "app";
+// intro = ข้อความที่ส่งนำหน้าการ์ด (ไม่มี = ส่งการ์ดอย่างเดียว)
+const EXAMPLES: Record<HowTo, { files: string[]; alt: string; intro?: string }> = {
   price: {
     files: ["/ask-price-20261212-1.png", "/ask-price-20261212-2.png"],
     alt: "ตัวอย่างการสอบถามราคา: พิมพ์ ขอราคา ตามด้วยรุ่น หรือส่งรูปหลังกล่องแล้วพิมพ์ ราคาเท่าไหร่",
@@ -95,6 +96,11 @@ const EXAMPLES: Record<HowTo, { files: string[]; alt: string }> = {
   cut: {
     files: ["/ask-cut-20261212-1.png", "/ask-cut-20261212-2.png"],
     alt: "ตัวอย่างการตัดของสาขา: พิมพ์ รุ่น สเปค แล้วเลือกสี ความจุ และสาขาต่อเนื่อง",
+  },
+  app: {
+    files: ["/ask-app-20261212-1.png", "/ask-app-20261212-2.png"],
+    alt: "ตัวอย่างแก้ปัญหาการใช้งานแอพ: อัพเดทแอพเป็นเวอร์ชั่นล่าสุด / ตั้งค่าแอพกรณีขึ้น 503",
+    intro: APP_INTRO,
   },
 };
 
@@ -128,9 +134,9 @@ export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMess
 
 // กดหัวข้อจากการ์ด (หรือพิมพ์ตรงกับชื่อหัวข้อ) → ถามต่อ · handoff = เหตุผลที่ส่งเรื่องให้เจ้าหน้าที่
 // ไม่ดูประวัติแชท: ประวัติเก็บในหน่วยความจำของเครื่อง Vercel อาจหาย (คนละเครื่องกับที่ส่งการ์ด)
-export function menuFollowUp(text: string): { reply: string; handoff?: HandoffReason; howTo?: HowTo } | undefined {
+export function menuFollowUp(text: string): { reply: string; handoff?: HandoffReason; howTo?: HowTo; intro?: string } | undefined {
   const choice = text.trim().replace(/\s*(ค่ะ|คะ|ครับ|คับ)$/, "");
   if (!FOLLOW_UP[choice]) return undefined;
   // สอบถามราคา → ส่งภาพตัวอย่าง (ประวัติแชทเก็บคำถามรุ่น เพื่อให้พิมพ์ชื่อรุ่นตอบมาก็ได้ราคา)
-  return { reply: FOLLOW_UP[choice], handoff: HANDOFF[choice], howTo: HOWTO[choice] };
+  return { reply: FOLLOW_UP[choice], handoff: HANDOFF[choice], howTo: HOWTO[choice], intro: HOWTO[choice] ? EXAMPLES[HOWTO[choice]].intro : undefined };
 }

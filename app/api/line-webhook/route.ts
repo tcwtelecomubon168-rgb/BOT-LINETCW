@@ -528,7 +528,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   const menuPick = menuFollowUp(text);
   if (menuPick) {
     console.log(JSON.stringify({ intent: "product_ask", topic: "menu_pick", by: "code" }));
-    if (menuPick.howTo) await reply(token, userId, "", undefined, exampleCard(menuPick.howTo, baseUrl));
+    if (menuPick.howTo) await reply(token, userId, menuPick.intro ?? "", undefined, exampleCard(menuPick.howTo, baseUrl));
     else await reply(token, userId, menuPick.reply);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", menuPick.reply);
