@@ -8,6 +8,18 @@ import type { HandoffReason } from "./handoff";
 const GREEN = "#1B7F3B";
 const LIGHT = "#E8F3EC";
 
+// สีประจำแต่ละหัวข้อ [สีเข้ม: ตัวอักษร · สีอ่อน: พื้น]
+const CHOICE_COLORS: Record<string, [string, string]> = {
+  สอบถามราคา: ["#1B7F3B", "#E8F5E9"],
+  เช็คสินค้า: ["#1565C0", "#E3F2FD"],
+  ตัดเครื่องสาขา: ["#E65100", "#FFF3E0"],
+  เบิกสินค้า: ["#6A1B9A", "#F3E5F5"],
+  แจ้งปัญหาการใช้งานแอพ: ["#C62828", "#FFEBEE"],
+  ขั้นตอนการเช็คเครดิต: ["#00796B", "#E0F2F1"],
+  ล๊อคเครื่อง: ["#455A64", "#ECEFF1"],
+};
+const colorOf = (label: string): [string, string] => CHOICE_COLORS[label] ?? [GREEN, LIGHT];
+
 export function menuCard(reply: string): messagingApi.FlexMessage | undefined {
   if (reply !== DEFAULT_REPLY) return undefined;
   return {
@@ -28,19 +40,22 @@ export function menuCard(reply: string): messagingApi.FlexMessage | undefined {
         layout: "vertical",
         paddingAll: "14px",
         spacing: "sm",
-        contents: MENU_CHOICES.map((label): messagingApi.FlexBox => ({
+        contents: MENU_CHOICES.map((label): messagingApi.FlexBox => {
+          const [dark, light] = colorOf(label);
+          return {
           type: "box",
           layout: "horizontal",
-          backgroundColor: LIGHT,
+          backgroundColor: light,
           cornerRadius: "6px",
           paddingAll: "12px",
           spacing: "sm",
           action: { type: "message", label: label.slice(0, 20), text: label },
           contents: [
-            { type: "text", text: label, size: "sm", color: "#222222", wrap: true, flex: 1 },
-            { type: "text", text: "เลือก ›", size: "sm", weight: "bold", color: GREEN, flex: 0, gravity: "center", wrap: false },
+            { type: "text", text: label, size: "sm", weight: "bold", color: dark, wrap: true, flex: 1 },
+            { type: "text", text: "เลือก ›", size: "sm", weight: "bold", color: dark, flex: 0, gravity: "center", wrap: false },
           ],
-        })),
+          };
+        }),
       },
     },
   };
