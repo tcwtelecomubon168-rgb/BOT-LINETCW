@@ -30,6 +30,7 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { asCashCard, cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
+import { menuCard, menuFollowUp, priceExampleCard } from "@/lib/ask-menu";
 import {
   hasRecentPhoto,
   LOCK_DELAY_PHOTO_ASK,
@@ -134,7 +135,7 @@ async function reply(
 ) {
   // คำตอบราคา สต๊อก และรายการต่าง ๆ → การ์ด
   if (!card && !imageUrl) {
-    card = priceCard(text) ?? textCard(text) ?? payChannelCard(text);
+    card = priceCard(text) ?? textCard(text) ?? payChannelCard(text) ?? menuCard(text);
     if (card) text = "";
   }
   // การ์ดราคาตัดสด → ต่อท้ายเลขบัญชีรับโอนจากชีท FAQ
@@ -522,6 +523,18 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
 
   const shopPick = parseShopCodeReply(text, getHistory(userId));
   if (shopPick && (await replyShopCode(token, userId, text, shopPick))) return;
+
+  // กดหัวข้อจากการ์ด "ลูกค้าต้องการสอบถามข้อมูลด้านไหนคะ" → ถามต่อ (แจ้งปัญหาแอพ → ส่งเรื่องให้เจ้าหน้าที่)
+  const menuPick = menuFollowUp(text, getHistory(userId));
+  if (menuPick) {
+    console.log(JSON.stringify({ intent: "product_ask", topic: "menu_pick", by: "code" }));
+    if (menuPick.howTo === "price") await reply(token, userId, "", undefined, priceExampleCard(baseUrl));
+    else await reply(token, userId, menuPick.reply);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", menuPick.reply);
+    if (menuPick.handoff) await handoff(userId, text, menuPick.handoff);
+    return;
+  }
 
   // กดเลือกสาขาจากการ์ดตัดของ → ตรวจกับชีทแล้วส่งเรื่องให้เจ้าหน้าที่
   if (text.startsWith("ตัดของสาขา ") && text.includes("\n")) {

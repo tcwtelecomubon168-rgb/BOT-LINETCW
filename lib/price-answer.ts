@@ -1,6 +1,6 @@
 // ถามราคาโดยระบุรุ่นชัด → โค้ดค้นและเขียนคำตอบจากชีทเอง ไม่ให้ AI เลือกแถวหรือพิมพ์ตัวเลข
 // มีคำที่โค้ดไม่รู้จักปน หรือหารุ่นไม่เจอ → คืน undefined (เข้าขั้นตอน AI ตามเดิม)
-import { CASH_PRICE_ASK_REPLY } from "./cash-price";
+import { CASH_PRICE_ASK_REPLY, PRICE_ASK_REPLY } from "./cash-price";
 import type { BotData } from "./data";
 import type { HistoryItem } from "./history";
 import { brandOf, parseSpec, ramFits } from "./image-match";
@@ -189,7 +189,9 @@ export function priceAnswer(
 
   // ตอบชื่อรุ่นหลังบอทถามว่าจะตัดสดรุ่นไหน
   const replyingCash = lastAdmin?.text === CASH_PRICE_ASK_REPLY;
-  if (!ASKS_PRICE.test(text) && !replyingCash) return undefined;
+  // ตอบชื่อรุ่นหลังบอทถามราคา (กดเมนู "สอบถามราคา") ก็ตอบเช่นกัน
+  const replyingPrice = replyingCash || lastAdmin?.text === PRICE_ASK_REPLY;
+  if (!ASKS_PRICE.test(text) && !replyingPrice) return undefined;
 
   const rows = findAskedRows(price, text);
   if (!rows) return undefined;

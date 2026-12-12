@@ -2,6 +2,7 @@
 import type { HistoryItem } from "./history";
 import { queryTokens } from "./match";
 
+export const PRICE_ASK_REPLY = "คุณลูกค้าต้องการราคาของรุ่นและความจุไหนคะ";
 export const CASH_PRICE_ASK_REPLY = "คุณลูกค้าต้องการราคาตัดสดของรุ่นและความจุไหนคะ";
 
 export function asksCashPriceWithoutModel(text: string, history: HistoryItem[]): boolean {
