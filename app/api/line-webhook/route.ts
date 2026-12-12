@@ -525,7 +525,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   if (shopPick && (await replyShopCode(token, userId, text, shopPick))) return;
 
   // กดหัวข้อจากการ์ด "ลูกค้าต้องการสอบถามข้อมูลด้านไหนคะ" → ถามต่อ (แจ้งปัญหาแอพ → ส่งเรื่องให้เจ้าหน้าที่)
-  const menuPick = menuFollowUp(text, getHistory(userId));
+  const menuPick = menuFollowUp(text);
   if (menuPick) {
     console.log(JSON.stringify({ intent: "product_ask", topic: "menu_pick", by: "code" }));
     if (menuPick.howTo) await reply(token, userId, "", undefined, exampleCard(menuPick.howTo, baseUrl));

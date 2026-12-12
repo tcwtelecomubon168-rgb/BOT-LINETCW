@@ -1,7 +1,6 @@
 // ตอบไม่ได้ว่าลูกค้าต้องการอะไร → การ์ดถามหัวข้อ กดเลือกได้ (ข้อความเดิมเก็บในประวัติแชท)
 import type { messagingApi } from "@line/bot-sdk";
 import { DEFAULT_REPLY, MENU_CHOICES, MENU_QUESTION } from "./constants";
-import type { HistoryItem } from "./history";
 import { PRICE_ASK_REPLY } from "./cash-price";
 import type { HandoffReason } from "./handoff";
 
@@ -125,11 +124,11 @@ export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMess
   },
 });
 
-// กดหัวข้อจากการ์ด (หรือพิมพ์ตรงกัน) ขณะที่บอทเพิ่งถามหัวข้อ → ถามต่อ · handoff = เหตุผลที่ส่งเรื่องให้เจ้าหน้าที่
-export function menuFollowUp(text: string, history: HistoryItem[]): { reply: string; handoff?: HandoffReason; howTo?: HowTo } | undefined {
-  const lastAdmin = [...history].reverse().find((h) => h.role === "admin");
+// กดหัวข้อจากการ์ด (หรือพิมพ์ตรงกับชื่อหัวข้อ) → ถามต่อ · handoff = เหตุผลที่ส่งเรื่องให้เจ้าหน้าที่
+// ไม่ดูประวัติแชท: ประวัติเก็บในหน่วยความจำของเครื่อง Vercel อาจหาย (คนละเครื่องกับที่ส่งการ์ด)
+export function menuFollowUp(text: string): { reply: string; handoff?: HandoffReason; howTo?: HowTo } | undefined {
   const choice = text.trim().replace(/\s*(ค่ะ|คะ|ครับ|คับ)$/, "");
-  if (lastAdmin?.text !== DEFAULT_REPLY || !FOLLOW_UP[choice]) return undefined;
+  if (!FOLLOW_UP[choice]) return undefined;
   // สอบถามราคา → ส่งภาพตัวอย่าง (ประวัติแชทเก็บคำถามรุ่น เพื่อให้พิมพ์ชื่อรุ่นตอบมาก็ได้ราคา)
   return { reply: FOLLOW_UP[choice], handoff: HANDOFF[choice], howTo: HOWTO[choice] };
 }
