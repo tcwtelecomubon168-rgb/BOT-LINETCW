@@ -74,7 +74,7 @@ const FOLLOW_UP: Record<string, string> = {
 };
 
 // หัวข้อที่ตอบด้วยภาพตัวอย่าง
-const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock" };
+const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock", ตัดเครื่องสาขา: "cut" };
 
 // หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่
 const HANDOFF: Record<string, HandoffReason> = {
@@ -84,7 +84,7 @@ const HANDOFF: Record<string, HandoffReason> = {
 };
 
 // ตัวอย่างวิธีถามราคา (ภาพจากร้าน) · เปลี่ยนภาพ = ใช้ชื่อไฟล์ใหม่ใน public/ (กัน LINE จำภาพเก่า)
-export type HowTo = "price" | "stock";
+export type HowTo = "price" | "stock" | "cut";
 const EXAMPLES: Record<HowTo, { files: string[]; alt: string }> = {
   price: {
     files: ["/ask-price-20261212-1.png", "/ask-price-20261212-2.png"],
@@ -93,6 +93,10 @@ const EXAMPLES: Record<HowTo, { files: string[]; alt: string }> = {
   stock: {
     files: ["/ask-stock-20261212-1.png", "/ask-stock-20261212-2.png"],
     alt: "ตัวอย่างการเช็คสินค้า: พิมพ์ชื่อรุ่น ตามด้วย มีของไหมคะ",
+  },
+  cut: {
+    files: ["/ask-cut-20261212-1.png", "/ask-cut-20261212-2.png"],
+    alt: "ตัวอย่างการตัดของสาขา: พิมพ์ รุ่น สเปค แล้วเลือกสี ความจุ และสาขาต่อเนื่อง",
   },
 };
 
