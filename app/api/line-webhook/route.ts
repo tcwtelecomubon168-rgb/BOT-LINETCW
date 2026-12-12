@@ -30,7 +30,7 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { asCashCard, cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
-import { menuCard, menuFollowUp, priceExampleCard } from "@/lib/ask-menu";
+import { exampleCard, menuCard, menuFollowUp } from "@/lib/ask-menu";
 import {
   hasRecentPhoto,
   LOCK_DELAY_PHOTO_ASK,
@@ -528,7 +528,7 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   const menuPick = menuFollowUp(text, getHistory(userId));
   if (menuPick) {
     console.log(JSON.stringify({ intent: "product_ask", topic: "menu_pick", by: "code" }));
-    if (menuPick.howTo === "price") await reply(token, userId, "", undefined, priceExampleCard(baseUrl));
+    if (menuPick.howTo) await reply(token, userId, "", undefined, exampleCard(menuPick.howTo, baseUrl));
     else await reply(token, userId, menuPick.reply);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", menuPick.reply);

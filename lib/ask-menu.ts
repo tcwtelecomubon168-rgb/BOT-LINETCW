@@ -74,6 +74,9 @@ const FOLLOW_UP: Record<string, string> = {
   ล๊อคเครื่อง: STAFF_REPLY,
 };
 
+// หัวข้อที่ตอบด้วยภาพตัวอย่าง
+const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock" };
+
 // หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่
 const HANDOFF: Record<string, HandoffReason> = {
   แจ้งปัญหาการใช้งานแอพ: "app_issue",
@@ -82,15 +85,24 @@ const HANDOFF: Record<string, HandoffReason> = {
 };
 
 // ตัวอย่างวิธีถามราคา (ภาพจากร้าน) · เปลี่ยนภาพ = ใช้ชื่อไฟล์ใหม่ใน public/ (กัน LINE จำภาพเก่า)
-const PRICE_EXAMPLES = ["/ask-price-20261212-1.png", "/ask-price-20261212-2.png"];
-export const PRICE_HOWTO_NOTE = "(ส่งตัวอย่างการสอบถามราคา)";
+export type HowTo = "price" | "stock";
+const EXAMPLES: Record<HowTo, { files: string[]; alt: string }> = {
+  price: {
+    files: ["/ask-price-20261212-1.png", "/ask-price-20261212-2.png"],
+    alt: "ตัวอย่างการสอบถามราคา: พิมพ์ ขอราคา ตามด้วยรุ่น หรือส่งรูปหลังกล่องแล้วพิมพ์ ราคาเท่าไหร่",
+  },
+  stock: {
+    files: ["/ask-stock-20261212-1.png", "/ask-stock-20261212-2.png"],
+    alt: "ตัวอย่างการเช็คสินค้า: พิมพ์ชื่อรุ่น ตามด้วย มีของไหมคะ",
+  },
+};
 
-export const priceExampleCard = (baseUrl: string): messagingApi.FlexMessage => ({
+export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMessage => ({
   type: "flex",
-  altText: "ตัวอย่างการสอบถามราคา: พิมพ์ ขอราคา ตามด้วยรุ่น หรือส่งรูปหลังกล่องแล้วพิมพ์ ราคาเท่าไหร่",
+  altText: EXAMPLES[kind].alt,
   contents: {
     type: "carousel",
-    contents: PRICE_EXAMPLES.map((path, i): messagingApi.FlexBubble => ({
+    contents: EXAMPLES[kind].files.map((path, i): messagingApi.FlexBubble => ({
       type: "bubble",
       size: "mega",
       hero: {
@@ -106,7 +118,7 @@ export const priceExampleCard = (baseUrl: string): messagingApi.FlexMessage => (
         layout: "vertical",
         paddingAll: "8px",
         contents: [
-          { type: "text", text: `ตัวอย่าง ${i + 1}/${PRICE_EXAMPLES.length} · เลื่อนดู · แตะภาพเพื่อดูเต็ม`, size: "xs", color: "#888888", align: "center" },
+          { type: "text", text: `ตัวอย่าง ${i + 1}/${EXAMPLES[kind].files.length} · เลื่อนดู · แตะภาพเพื่อดูเต็ม`, size: "xs", color: "#888888", align: "center" },
         ],
       },
     })),
@@ -114,10 +126,10 @@ export const priceExampleCard = (baseUrl: string): messagingApi.FlexMessage => (
 });
 
 // กดหัวข้อจากการ์ด (หรือพิมพ์ตรงกัน) ขณะที่บอทเพิ่งถามหัวข้อ → ถามต่อ · handoff = เหตุผลที่ส่งเรื่องให้เจ้าหน้าที่
-export function menuFollowUp(text: string, history: HistoryItem[]): { reply: string; handoff?: HandoffReason; howTo?: "price" } | undefined {
+export function menuFollowUp(text: string, history: HistoryItem[]): { reply: string; handoff?: HandoffReason; howTo?: HowTo } | undefined {
   const lastAdmin = [...history].reverse().find((h) => h.role === "admin");
   const choice = text.trim().replace(/\s*(ค่ะ|คะ|ครับ|คับ)$/, "");
   if (lastAdmin?.text !== DEFAULT_REPLY || !FOLLOW_UP[choice]) return undefined;
   // สอบถามราคา → ส่งภาพตัวอย่าง (ประวัติแชทเก็บคำถามรุ่น เพื่อให้พิมพ์ชื่อรุ่นตอบมาก็ได้ราคา)
-  return { reply: FOLLOW_UP[choice], handoff: HANDOFF[choice], howTo: choice === "สอบถามราคา" ? "price" : undefined };
+  return { reply: FOLLOW_UP[choice], handoff: HANDOFF[choice], howTo: HOWTO[choice] };
 }
