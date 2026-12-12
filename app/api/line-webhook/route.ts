@@ -31,6 +31,7 @@ import { findBoxPrice } from "@/lib/box-price";
 import { asCashCard, cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
 import { exampleCard, menuCard, menuFollowUp } from "@/lib/ask-menu";
+import { isAcknowledgement } from "@/lib/acknowledge";
 import {
   hasRecentPhoto,
   LOCK_DELAY_PHOTO_ASK,
@@ -503,6 +504,13 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // สะกดผิดที่พบบ่อย → คำมาตรฐาน (เช่น "ตัดสต" → "ตัดสด") แล้วตอบตามปกติ
   const text = fixTypos(ev.message.text);
   takeWaiting(userId); // มีข้อความใหม่ → เลิกรอรูปของข้อความก่อน
+
+  // รับคำ/ขอบคุณ/ทักทายล้วน ๆ เช่น "คะ" "ค่ะ" → ไม่ตอบ ไม่ถามเมนู (ไม่ผ่าน AI)
+  if (isAcknowledgement(text)) {
+    console.log(JSON.stringify({ intent: "other", topic: "acknowledgement", by: "code" }));
+    pushHistory(userId, "user", text);
+    return;
+  }
 
   // ร้านตัวแทนลงทะเบียน
   if (isRegisterCommand(text)) {
