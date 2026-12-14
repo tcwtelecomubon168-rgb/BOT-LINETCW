@@ -15,7 +15,7 @@ const CHOICE_COLORS: Record<string, [string, string]> = {
   ตัดเครื่องสาขา: ["#E65100", "#FFF3E0"],
   แจ้งปัญหาการใช้งานแอพ: ["#C62828", "#FFEBEE"],
   ขั้นตอนการเช็คเครดิต: ["#00796B", "#E0F2F1"],
-  ล๊อคเครื่อง: ["#455A64", "#ECEFF1"],
+  ขั้นตอนการล๊อคเครื่อง: ["#455A64", "#ECEFF1"],
 };
 const colorOf = (label: string): [string, string] => CHOICE_COLORS[label] ?? [GREEN, LIGHT];
 
@@ -124,7 +124,7 @@ const FOLLOW_UP: Record<string, string> = {
   แจ้งปัญหาการใช้งานแอพ: APP_INTRO,
   ขั้นตอนการเช็คเครดิต: CREDIT_REPLY,
   // ยังไม่มีข้อความขั้นตอนจากร้าน → ส่งเรื่องให้เจ้าหน้าที่ตอบ (เปลี่ยนเป็นข้อความขั้นตอนได้ที่นี่)
-  ล๊อคเครื่อง: STAFF_REPLY,
+  ขั้นตอนการล๊อคเครื่อง: STAFF_REPLY,
 };
 
 // หัวข้อที่ตอบด้วยภาพตัวอย่าง
@@ -132,7 +132,7 @@ const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", 
 
 // หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่
 const HANDOFF: Record<string, HandoffReason> = {
-  ล๊อคเครื่อง: "not_in_faq",
+  ขั้นตอนการล๊อคเครื่อง: "not_in_faq",
 };
 
 // ตัวอย่างวิธีถามราคา (ภาพจากร้าน) · เปลี่ยนภาพ = ใช้ชื่อไฟล์ใหม่ใน public/ (กัน LINE จำภาพเก่า)
