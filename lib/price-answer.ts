@@ -20,6 +20,8 @@ const FILLER =
   /สวัสดี|สอบถาม|รบกวน|ต้องการ|อยากทราบ|อยากรู้|ทราบ|หน้าร้าน|เงินสด|ซื้อสด|ขายสด|ราคาสด|ราคา|ตัดสด|ปลีก|เท่าไหร่|เท่าไร|กี่บาท|บาท|หน่อย|ด้วย|เครื่อง|รุ่น|ความจุ|ของ|ตัว|ขอ|เช็ค|เช็ก|ถาม|แอดมิน|แอด|ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|นะ|อยู่|ละ|ล่ะ|และปลีก|price|ได้|จ๊ะ|จ๊า|ฮะ/gi;
 // ถามด้วยคำเหล่านี้ = ต้องการราคาตัดสดอย่างเดียว
 const CASH = /ตัดสด|เงินสด|ซื้อสด|ขายสด|ราคาสด/;
+const BARE_SPEC = /^(?:ram|rom)?\s*\d{1,3}(?:\s*[\/+]\s*\d{2,4})?\s*(?:gb|g)?\s*(?:ค่ะ|คะ|ครับ|คับ)?$/i;
+export const MODEL_ASK_REPLY = "รบกวนแจ้งชื่อรุ่นด้วยค่ะ";
 const COLOR =
   /สี?(?:ดำ|ขาว|ฟ้า|น้ำเงิน|ม่วง|เขียว|ชมพู|ทอง|เงิน|เทา|ส้ม|แดง|เหลือง|ครีม|น้ำตาล)/g;
 const BRAND =
@@ -190,10 +192,19 @@ export function priceAnswer(
   // ตอบชื่อรุ่นหลังบอทถามว่าจะตัดสดรุ่นไหน
   const replyingCash = lastAdmin?.text === CASH_PRICE_ASK_REPLY;
   // ตอบชื่อรุ่นหลังบอทถามราคา (กดเมนู "สอบถามราคา") ก็ตอบเช่นกัน
-  const replyingPrice = replyingCash || lastAdmin?.text === PRICE_ASK_REPLY;
+  const replyingPrice = replyingCash || lastAdmin?.text === PRICE_ASK_REPLY || lastAdmin?.text === MODEL_ASK_REPLY;
   if (!ASKS_PRICE.test(text) && !replyingPrice) return undefined;
 
-  const rows = findAskedRows(price, text);
+  let rows = findAskedRows(price, text);
+  // ตอบมาแค่ความจุ เช่น "8/128" → ต่อกับรุ่นที่คุยไว้ก่อนหน้า (เช่นรุ่นที่อ่านจากรูป) · ไม่มีรุ่น = ถามรุ่น ไม่ให้ AI เดา
+  if (!rows && replyingPrice && BARE_SPEC.test(text.trim())) {
+    for (const h of [...history].reverse().slice(0, 6)) {
+      if (h.role !== "user") continue;
+      rows = findAskedRows(price, `${h.text} ${text}`);
+      if (rows) break;
+    }
+    if (!rows) return MODEL_ASK_REPLY;
+  }
   if (!rows) return undefined;
   const cashOnly = (CASH.test(text) || replyingCash) && !wantsRetail; // ใช้กับคำถามเลือกสเปคเท่านั้น
   return rows.length === 1 ? priceLine(rows[0]) : specQuestion(rows, cashOnly);
