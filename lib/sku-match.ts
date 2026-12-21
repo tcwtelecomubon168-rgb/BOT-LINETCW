@@ -63,7 +63,11 @@ export type SkuMatch = {
 function matchModelOnly(price: PriceRow[], names: string[], label: BoxLabel): SkuMatch {
   const models = names.map((n) => {
     // ไม่มีความจุในชื่อ (ปุ่มกด) → ตัดสีที่อยู่หลังขนาดจอ เช่น G6 4G 2.4" BLACK
-    const model = beforeColor(n) ?? n.match(/^.*?\d(?:\.\d+)?\s*(?:"|-?inch)/i)?.[0] ?? n;
+    // ปุ่มกดชื่อไม่มีความจุ: "HMD 105 4G BLACK" ตัดสีท้ายชื่อออก
+    const model =
+      beforeColor(n) ??
+      n.match(/^.*?\d(?:\.\d+)?\s*(?:"|-?inch)/i)?.[0] ??
+      n.replace(/\s+(?:black|blue|dark\s*blue|green|red|white|silver|gold|grey|gray|purple|pink|orange|yellow|titanium)\s*$/i, "");
     // บางชื่อเขียน (5G) ไว้หลังสี จึงดูจากชื่อเต็ม
     return { brand: brandOf(n), key: parseSpec(model).key, is5g: /(?<![a-z0-9])5g(?![a-z0-9])/i.test(n) };
   });

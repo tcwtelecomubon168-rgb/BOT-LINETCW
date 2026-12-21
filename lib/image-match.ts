@@ -24,7 +24,10 @@ type Spec = {
 
 // บางกล่องพิมพ์ RAM รวม เช่น 6(2+4)GB จึงรับได้ทั้ง RAM จริงและ RAM รวม
 export const ramFits = (spec: { ram?: number; ramTotal?: number }, ram: number) =>
-  ram === spec.ram || ram === spec.ramTotal;
+  ram === spec.ram ||
+  ram === spec.ramTotal ||
+  // Ram2+4 (จริง 2 + เสมือน 4): ลูกค้าอาจเรียกตามส่วนที่บวกเพิ่ม เช่น "4/64"
+  (spec.ram !== undefined && spec.ramTotal !== undefined && ram === spec.ramTotal - spec.ram);
 
 // คำที่ไม่ใช้แยกรุ่น (ยี่ห้อตรวจแยกต่างหาก)
 const IGNORE =
@@ -34,6 +37,7 @@ export const brandOf =(s: string) => {
   const t = s.toLowerCase().replace(/\s+/g, "");
   if (/apple|iphone|ipad/.test(t)) return "apple";
   if (/xiaomi|redmi|poco/.test(t)) return "xiaomi";
+  if (/^hmd|nokia/.test(t)) return "nokia"; // HMD = เจ้าของแบรนด์ Nokia ชีทใส่ยี่ห้อ NOKIA
   return t;
 };
 
