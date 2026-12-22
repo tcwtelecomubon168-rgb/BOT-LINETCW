@@ -45,6 +45,7 @@ import { installmentPayReply, PAY_MENU_REPLY } from "@/lib/installment-pay";
 import { payCard } from "@/lib/installment-card";
 import { isLostDevice, LOST_NOTE, lostDeviceCard } from "@/lib/lost-device";
 import { stripLongNumbers } from "@/lib/imei";
+import { handleCrmText } from "@/lib/crmLineHandler";
 import { asksFinanceContact, financeContactCard, financeContactReply, financeList } from "@/lib/finance-contact";
 import { IMEI_NUMBER, sellImeiReply, sellModelText } from "@/lib/sell-imei";
 import {
@@ -511,6 +512,9 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     pushHistory(userId, "user", text);
     return;
   }
+
+  // สมาชิก CRM: ลงทะเบียน/เช็คแต้ม (ต้องพิมพ์คำสั่งเดี่ยว ๆ) · ตอบแล้วข้ามตรรกะเดิม
+  if (await handleCrmText(ev.message.text, userId, token)) return;
 
   // ร้านตัวแทนลงทะเบียน
   if (isRegisterCommand(text)) {
