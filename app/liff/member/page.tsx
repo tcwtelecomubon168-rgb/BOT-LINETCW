@@ -102,7 +102,7 @@ export default function MemberPage() {
           <h2>สมัครสมาชิกใหม่</h2>
           <p className="muted">ร้านที่มีในระบบแล้ว กรอกชื่อและเบอร์ที่ให้ไว้กับพนักงาน แต้มจะขึ้นให้อัตโนมัติ</p>
           <label>ชื่อร้าน *</label>
-          <input value={form.storeName} onChange={e => setForm({ ...form, storeName: e.target.value })} placeholder="เช่น ชัยวัฒนาโฟนช็อป" />
+          <input value={form.storeName} onChange={e => setForm({ ...form, storeName: e.target.value })} placeholder="ชื่อร้านของคุณ" />
           <label>ที่อยู่</label>
           <input value={form.address} autoComplete="street-address" onChange={e => setForm({ ...form, address: e.target.value })} placeholder="บ้านเลขที่ หมู่ ถนน" />
           <div className="two">
