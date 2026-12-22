@@ -25,6 +25,12 @@ export async function POST(req: Request) {
     if (body.action === 'register') {
       const r = await registerMember({
         lineUserId: sub,
+        storeName: String(body.storeName || ''),
+        address: String(body.address || ''),
+        province: String(body.province || ''),
+        district: String(body.district || ''),
+        subdistrict: String(body.subdistrict || ''),
+        postcode: String(body.postcode || ''),
         firstName: String(body.firstName || ''),
         lastName: String(body.lastName || ''),
         phone: String(body.phone || ''),

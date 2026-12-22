@@ -105,8 +105,8 @@ function registerFlex() {
         type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '18px',
         contents: [
           { type: 'text', text: 'สมาชิก TCW', weight: 'bold', size: 'lg', color: '#4a18c4' },
-          { type: 'text', text: 'สะสมแต้มทุกการซื้อ แลกของรางวัลได้ที่หน้าร้าน', size: 'sm', color: '#555555', wrap: true },
-          { type: 'text', text: 'กรอกแค่ชื่อ-นามสกุล และเบอร์โทร เคยเป็นสมาชิกที่ร้านแล้วแต้มเดิมจะขึ้นให้อัตโนมัติค่ะ', size: 'xs', color: '#888888', wrap: true, margin: 'md' },
+          { type: 'text', text: 'สะสมแต้มจากยอดสั่งซื้อของร้าน แลกของรางวัลได้ที่หน้าร้าน', size: 'sm', color: '#555555', wrap: true },
+          { type: 'text', text: 'กรอกชื่อร้าน ที่อยู่ และชื่อ-เบอร์โทรเจ้าของร้าน เจ้าหน้าที่จะผูกคลังให้ แล้วแต้มจะขึ้นให้อัตโนมัติค่ะ', size: 'xs', color: '#888888', wrap: true, margin: 'md' },
         ],
       },
       footer: {

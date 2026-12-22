@@ -10,12 +10,15 @@
  *     (แก้สคริปต์ภายหลัง: Deploy > Manage deployments > แก้ deployment เดิมเป็น New version ห้ามสร้างใหม่ ลิงก์จะเปลี่ยน)
  *
  * ใช้งานประจำ (เจ้าหน้าที่)
- *  - แท็บ "รายการแต้ม": เพิ่มแถวต่อท้าย (วันที่ | เบอร์โทร | ประเภท | รายการ | ยอดเงิน | แต้ม)
- *      ประเภท: ซื้อ (+แต้ม) · ยกมา (แต้มเดิมจากระบบเก่า +) · แลก (หักแต้ม) · ปรับ (พิมพ์แต้มเป็น + หรือ − ได้)
+ *  - สมาชิกคือ "ร้านตัวแทน": เจ้าของร้านกรอกชื่อร้าน ที่อยู่ ชื่อ-สกุลเจ้าของ เบอร์โทรเองในหน้า LINE
+ *      เจ้าหน้าที่ผูกคลัง F- ให้ที่คอลัมน์ "คลัง F-" ในแท็บ "สมาชิก" (หลายคลังคั่นด้วย , )
+ *      ผูกแล้วแต้มของคลังเหล่านั้นจึงขึ้นให้ร้าน
+ *  - แท็บ "รายการแต้ม": ข้อมูลยอดขายเข้าร้าน เพิ่มแถวต่อท้ายหรือนำเข้าไฟล์ (File > Import > Append to current sheet)
+ *      คอลัมน์: วันที่ | คลัง F- | ประเภท | รายการ | ยอดเงิน | แต้ม
+ *      ประเภท: ซื้อ (+แต้ม) · ยกมา (แต้มเดิม +) · แลก (หักแต้ม) · ปรับ (พิมพ์แต้มเป็น + หรือ − ได้)
  *      ช่อง "แต้ม" ว่างและมี "ยอดเงิน" ที่ประเภท ซื้อ → คำนวณจาก ยอดเงิน ÷ บาทต่อแต้ม × ตัวคูณของระดับ
- *      นำเข้าไฟล์: File > Import > Append to current sheet (หัวคอลัมน์ตามลำดับเดิม)
- *  - แท็บ "สมาชิก": เพิ่มสมาชิกเดิมของร้านไว้ล่วงหน้าได้ (ชื่อ นามสกุล เบอร์โทร เว้น LINE userId)
- *      ลูกค้าลงทะเบียนใน LINE ด้วยเบอร์และชื่อเดียวกัน แต้มเดิมจะขึ้นให้อัตโนมัติ
+ *  - เพิ่มร้านเดิมไว้ล่วงหน้าได้ที่แท็บ "สมาชิก" (ชื่อร้าน ชื่อเจ้าของ นามสกุล เบอร์โทร คลัง F- เว้น LINE userId)
+ *      เจ้าของร้านลงทะเบียนด้วยเบอร์เดียวกันและชื่อตรงกัน ระบบผูกบัญชี LINE ให้อัตโนมัติ
  *  - แท็บ "ระดับ" "ของรางวัล" "ตั้งค่า": ปรับได้เอง (ค่าตั้งต้นเป็นตัวอย่าง ร้านกำหนดเอง)
  *
  * ความปลอดภัย: ทุกคำขอต้องมี key ตรงกับ CRM_API_KEY · บอทเรียกจากฝั่งเซิร์ฟเวอร์เท่านั้น
@@ -30,8 +33,9 @@ const TAB = {
   rewards: 'ของรางวัล',
   settings: 'ตั้งค่า',
 };
-const MEMBER_HEADERS = ['รหัสสมาชิก', 'ชื่อ', 'นามสกุล', 'เบอร์โทร', 'LINE userId', 'ชื่อ LINE', 'ยินยอมข้อมูล', 'วันที่ลงทะเบียน', 'หมายเหตุ'];
-const POINT_HEADERS = ['วันที่', 'เบอร์โทร', 'ประเภท', 'รายการ', 'ยอดเงิน', 'แต้ม'];
+const MEMBER_HEADERS = ['รหัสสมาชิก', 'ชื่อร้าน', 'ที่อยู่', 'จังหวัด', 'อำเภอ', 'ตำบล', 'รหัสไปรษณีย์', 'ชื่อเจ้าของ', 'นามสกุล',
+  'เบอร์โทร', 'คลัง F-', 'LINE userId', 'ชื่อ LINE', 'ยินยอมข้อมูล', 'วันที่ลงทะเบียน', 'หมายเหตุ'];
+const POINT_HEADERS = ['วันที่', 'คลัง F-', 'ประเภท', 'รายการ', 'ยอดเงิน', 'แต้ม'];
 
 /* ---------------- ติดตั้งครั้งแรก ---------------- */
 
@@ -55,9 +59,10 @@ function setup() {
       ['กติกา', ''],
     ]);
   }
-  // เบอร์โทรเก็บเป็นข้อความ (กันชีทตัดเลข 0 หน้าเบอร์)
-  ss.getSheetByName(TAB.members).getRange('D:D').setNumberFormat('@');
-  ss.getSheetByName(TAB.points).getRange('B:B').setNumberFormat('@');
+  // เบอร์โทรและรหัสไปรษณีย์เก็บเป็นข้อความ (กันชีทตัดเลข 0 หน้า)
+  const mh = MEMBER_HEADERS;
+  ss.getSheetByName(TAB.members).getRange(1, mh.indexOf('เบอร์โทร') + 1, 2000, 1).setNumberFormat('@');
+  ss.getSheetByName(TAB.members).getRange(1, mh.indexOf('รหัสไปรษณีย์') + 1, 2000, 1).setNumberFormat('@');
   ss.getSheetByName(TAB.points).getRange('C2:C2000').setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(['ซื้อ', 'ยกมา', 'แลก', 'ปรับ'], true).build());
 }
@@ -71,6 +76,78 @@ function ensure_(ss, name, headers) {
     sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   }
   return sheet;
+}
+
+/* ---------------- นำเข้ารายงานยอดขาย ----------------
+ * วิธีใช้: เปิดไฟล์ CSV "รายงานยอดขายแสดง Serial" ด้วย Excel → คัดลอกทั้งหมด (รวมหัวตาราง)
+ *         วางที่ A1 ของแท็บ "ยอดขาย" (สร้างอัตโนมัติ) → เมนู "TCW CRM" > "นำเข้ายอดขาย → แต้ม"
+ * กติกา: นับทั้งบิล CA… และ CO… · เฉพาะแถวที่มี Serial (แถวแยกวิธีชำระเงินไม่นับ) · เฉพาะคลังที่ขึ้นต้น F-
+ * ความปลอดภัย: ไม่เก็บ Serial/IMEI ลงรายการแต้ม และล้างแท็บ "ยอดขาย" ทันทีหลังนำเข้า
+ * กันซ้ำ: คีย์ = เลขที่เอกสาร + ลำดับเครื่องในบิล · นำเข้าไฟล์ช่วงวันที่ทับกันได้ แต้มไม่เบิ้ล
+ * แต้มต่อเครื่อง (ดู salePoints_): Apple = 0.25 · Android ราคา <7,000 = 0.25 · 7,000–9,999 = 0.5 · ≥10,000 = 1
+ *       ใช้ราคาต่อเครื่องในแถวนั้น (บิล CO ราคาขายส่ง, บิล CA ราคาเต็ม)
+ */
+
+function salePoints_(name, price) {
+  if (/^\s*(APPLE|IPHONE|IPAD)/i.test(name)) return 0.25;
+  if (price >= 10000) return 1;
+  if (price >= 7000) return 0.5;
+  return 0.25;
+}
+
+const SALES_TAB = 'ยอดขาย';
+const COL_SALES = { doc: 1, date: 2, serial: 3, name: 5, price: 6, qty: 7, wh: 12 }; // ตำแหน่งคอลัมน์ (เริ่ม 0)
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('TCW CRM').addItem('นำเข้ายอดขาย → แต้ม', 'importSales').addToUi();
+}
+
+function importSales() {
+  const ss = SpreadsheetApp.getActive();
+  const ui = SpreadsheetApp.getUi();
+  let src = ss.getSheetByName(SALES_TAB);
+  if (!src) {
+    ss.insertSheet(SALES_TAB);
+    ui.alert('สร้างแท็บ "ยอดขาย" แล้ว วางรายงานยอดขาย (รวมหัวตาราง) ที่ A1 แล้วสั่งนำเข้าอีกครั้ง');
+    return;
+  }
+  const data = src.getDataRange().getValues();
+  if (data.length < 2) { ui.alert('แท็บ "ยอดขาย" ว่าง'); return; }
+  const st = settings_();
+  const pts = ensure_(ss, TAB.points, POINT_HEADERS);
+  let head = pts.getRange(1, 1, 1, pts.getLastColumn()).getValues()[0].map(trim_);
+  if (head.indexOf('อ้างอิง') < 0) { pts.getRange(1, head.length + 1).setValue('อ้างอิง').setFontWeight('bold'); head.push('อ้างอิง'); }
+  const iRef = head.indexOf('อ้างอิง');
+  const seen = {};
+  if (pts.getLastRow() > 1) pts.getRange(2, iRef + 1, pts.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) seen[r[0]] = true; });
+  const perDoc = {};
+  const rows = [];
+  let skipped = 0, dup = 0;
+  for (let i = 1; i < data.length; i++) {
+    const v = data[i];
+    const doc = trim_(v[COL_SALES.doc]).toUpperCase();
+    const wh = trim_(v[COL_SALES.wh]).toUpperCase();
+    if (!trim_(v[COL_SALES.serial]) || !/^C[AO]/.test(doc) || wh.indexOf('F-') !== 0) { skipped++; continue; }
+    perDoc[doc] = (perDoc[doc] || 0) + 1;
+    const ref = doc + '#' + perDoc[doc];
+    if (seen[ref]) { dup++; continue; }
+    seen[ref] = true;
+    const qty = Number(String(v[COL_SALES.qty]).replace(/,/g, '')) || 1;
+    const amount = (Number(String(v[COL_SALES.price]).replace(/,/g, '')) || 0) * qty;
+    const d = v[COL_SALES.date];
+    const row = new Array(head.length).fill('');
+    row[head.indexOf('วันที่')] = d instanceof Date ? d : trim_(d);
+    row[head.indexOf('คลัง F-')] = wh;
+    row[head.indexOf('ประเภท')] = 'ซื้อ';
+    row[head.indexOf('รายการ')] = safe_(v[COL_SALES.name]);
+    row[head.indexOf('ยอดเงิน')] = amount;
+    row[head.indexOf('แต้ม')] = salePoints_(trim_(v[COL_SALES.name]), Number(String(v[COL_SALES.price]).replace(/,/g, '')) || 0) * qty;
+    row[iRef] = ref;
+    rows.push(row);
+  }
+  if (rows.length) pts.getRange(pts.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
+  src.clear(); // ล้างข้อมูลที่มี Serial ทิ้งทันที
+  ui.alert('นำเข้าแล้ว ' + rows.length + ' เครื่อง · ซ้ำ(ข้าม) ' + dup + ' · ไม่เข้าเงื่อนไข ' + skipped);
 }
 
 /* ---------------- Web app ---------------- */
@@ -124,6 +201,11 @@ function phoneKey_(v) {
   return d;
 }
 
+// คลัง F- หลายคลังคั่นด้วย , ; หรือขึ้นบรรทัดใหม่ → รายการตัวพิมพ์ใหญ่ ไม่มีช่องว่างหัวท้าย
+function whList_(v) {
+  return trim_(v).split(/[,;\n]+/).map(function (x) { return trim_(x).toUpperCase(); }).filter(Boolean);
+}
+
 function nameKey_(v) {
   return trim_(v).replace(/\s+/g, '').toLowerCase();
 }
@@ -164,17 +246,22 @@ function memberRows_() {
   const g = grid_(TAB.members);
   const col = function (n) { return g.head.indexOf(n); };
   const idx = {
-    id: col('รหัสสมาชิก'), first: col('ชื่อ'), last: col('นามสกุล'), phone: col('เบอร์โทร'),
-    line: col('LINE userId'), lineName: col('ชื่อ LINE'), consent: col('ยินยอมข้อมูล'), date: col('วันที่ลงทะเบียน'),
+    id: col('รหัสสมาชิก'), store: col('ชื่อร้าน'), address: col('ที่อยู่'), province: col('จังหวัด'), district: col('อำเภอ'),
+    subdistrict: col('ตำบล'), postcode: col('รหัสไปรษณีย์'), first: col('ชื่อเจ้าของ'), last: col('นามสกุล'),
+    phone: col('เบอร์โทร'), wh: col('คลัง F-'), line: col('LINE userId'), lineName: col('ชื่อ LINE'),
+    consent: col('ยินยอมข้อมูล'), date: col('วันที่ลงทะเบียน'),
   };
+  const get = function (v, i) { return i < 0 ? '' : trim_(v[i]); };
   const rows = [];
   for (let r = 1; r < g.values.length; r++) {
     const v = g.values[r];
     const phone = phoneKey_(v[idx.phone]);
     if (!phone) continue;
     rows.push({
-      row: r + 1, id: trim_(v[idx.id]), first: trim_(v[idx.first]), last: trim_(v[idx.last]),
-      phone: phone, line: trim_(v[idx.line]), date: v[idx.date],
+      row: r + 1, id: get(v, idx.id), store: get(v, idx.store), first: get(v, idx.first), last: get(v, idx.last),
+      phone: phone, wh: whList_(get(v, idx.wh)), line: get(v, idx.line), date: idx.date < 0 ? '' : v[idx.date],
+      blank: { address: !get(v, idx.address), province: !get(v, idx.province), district: !get(v, idx.district),
+        subdistrict: !get(v, idx.subdistrict), postcode: !get(v, idx.postcode), store: !get(v, idx.store) },
     });
   }
   return { sheet: g.sheet, idx: idx, rows: rows };
@@ -186,11 +273,13 @@ function memberByLine_(lineUserId) {
   return row ? build_(row) : null;
 }
 
-// รวมแต้มของเบอร์เดียว + ประวัติล่าสุด
-function pointsOf_(phone) {
+// รวมแต้มของร้าน (ทุกคลัง F- ที่ผูกไว้) + ประวัติล่าสุด · ยังไม่ผูกคลัง = 0 แต้ม
+function pointsOf_(warehouses) {
+  const want = {};
+  warehouses.forEach(function (w) { want[w] = true; });
   const g = grid_(TAB.points);
   const c = function (n) { return g.head.indexOf(n); };
-  const iDate = c('วันที่'), iPhone = c('เบอร์โทร'), iType = c('ประเภท'), iItem = c('รายการ'), iAmt = c('ยอดเงิน'), iPts = c('แต้ม');
+  const iDate = c('วันที่'), iWh = c('คลัง F-'), iType = c('ประเภท'), iItem = c('รายการ'), iAmt = c('ยอดเงิน'), iPts = c('แต้ม');
   const st = settings_();
   const baht = Number(st['บาทต่อแต้ม']) || 0;
   const tiers = tiers_();
@@ -199,7 +288,7 @@ function pointsOf_(phone) {
   // เรียงตามลำดับแถว: ตัวคูณของรายการอัตโนมัติใช้ระดับ ณ ตอนนั้น
   for (let r = 1; r < g.values.length; r++) {
     const v = g.values[r];
-    if (phoneKey_(v[iPhone]) !== phone) continue;
+    if (iWh < 0 || !want[trim_(v[iWh]).toUpperCase()]) continue;
     const type = trim_(v[iType]);
     const amount = Number(String(v[iAmt]).replace(/,/g, '')) || 0;
     let pts = trim_(v[iPts]) === '' ? NaN : Number(String(v[iPts]).replace(/,/g, ''));
@@ -217,7 +306,7 @@ function pointsOf_(phone) {
 }
 
 function build_(m) {
-  const p = pointsOf_(m.phone);
+  const p = pointsOf_(m.wh);
   const st = settings_();
   const tiers = tiers_();
   const tier = tierFor_(tiers, p.earned);
@@ -230,7 +319,7 @@ function build_(m) {
     });
   return {
     id: m.id,
-    name: (m.first + ' ' + m.last).trim(),
+    name: m.store || (m.first + ' ' + m.last).trim(),
     phone: m.phone.slice(0, 3) + '-' + m.phone.slice(3, 6) + '-' + m.phone.slice(6),
     tier: tier.name,
     points: p.balance,
@@ -249,12 +338,20 @@ function build_(m) {
 
 function register_(b) {
   const lineUserId = trim_(b.lineUserId);
+  const store = trim_(b.storeName).slice(0, 80);
+  const address = trim_(b.address).slice(0, 200);
+  const province = trim_(b.province).slice(0, 60);
+  const district = trim_(b.district).slice(0, 60);
+  const subdistrict = trim_(b.subdistrict).slice(0, 60);
+  const postcode = trim_(b.postcode).replace(/\D/g, '').slice(0, 5);
   const first = trim_(b.firstName).slice(0, 40);
   const last = trim_(b.lastName).slice(0, 40);
   const phone = phoneKey_(b.phone);
   if (!lineUserId) return { ok: false, error: 'bad request' };
   if (b.consent !== true) return { ok: false, error: 'กรุณาติ๊กยินยอมเก็บข้อมูลก่อนลงทะเบียน' };
-  if (!first || !last || /\d/.test(first + last)) return { ok: false, error: 'กรุณากรอกชื่อและนามสกุลให้ถูกต้อง' };
+  if (!store) return { ok: false, error: 'กรุณากรอกชื่อร้าน' };
+  if (!province || !district || !subdistrict || postcode.length !== 5) return { ok: false, error: 'กรุณาเลือกจังหวัด อำเภอ ตำบล ให้ครบ' };
+  if (!first || !last || /\d/.test(first + last)) return { ok: false, error: 'กรุณากรอกชื่อและนามสกุลเจ้าของร้านให้ถูกต้อง' };
   if (!/^0\d{9}$/.test(phone)) return { ok: false, error: 'เบอร์โทรต้องเป็นเบอร์มือถือ 10 หลัก' };
 
   const all = memberRows_();
@@ -264,32 +361,38 @@ function register_(b) {
   const byPhone = all.rows.filter(function (m) { return m.phone === phone; })[0];
   const now = new Date();
   const idx = all.idx;
+  const sh = all.sheet;
   if (byPhone) {
     if (byPhone.line) return { ok: false, error: 'เบอร์นี้ลงทะเบียนกับบัญชี LINE อื่นแล้ว กรุณาติดต่อพนักงานที่ร้าน' };
-    // สมาชิกเดิมของร้าน: ผูกบัญชี LINE ได้เมื่อชื่อตรงกับที่ร้านบันทึกไว้ (กันคนรู้เบอร์มาเอาแต้ม)
+    // ร้านที่เจ้าหน้าที่บันทึกไว้ก่อน: ผูกบัญชี LINE ได้เมื่อชื่อเจ้าของตรงกัน (กันคนรู้เบอร์มาเอาแต้ม)
     if (byPhone.first && nameKey_(byPhone.first) !== nameKey_(first)) {
-      return { ok: false, error: 'ชื่อไม่ตรงกับข้อมูลสมาชิกเดิมของเบอร์นี้ กรุณาติดต่อพนักงานที่ร้าน' };
+      return { ok: false, error: 'ชื่อไม่ตรงกับข้อมูลร้านเดิมของเบอร์นี้ กรุณาติดต่อพนักงานที่ร้าน' };
     }
-    const sh = all.sheet;
     const set = function (col, val) { if (col >= 0) sh.getRange(byPhone.row, col + 1).setValue(val); };
     set(idx.line, safe_(lineUserId));
     set(idx.lineName, safe_(b.displayName));
     set(idx.consent, 'ยินยอม');
     if (!byPhone.first) set(idx.first, safe_(first));
     if (!byPhone.last) set(idx.last, safe_(last));
+    if (byPhone.blank.store) set(idx.store, safe_(store));
+    if (byPhone.blank.address) set(idx.address, safe_(address));
+    if (byPhone.blank.province) set(idx.province, safe_(province));
+    if (byPhone.blank.district) set(idx.district, safe_(district));
+    if (byPhone.blank.subdistrict) set(idx.subdistrict, safe_(subdistrict));
+    if (byPhone.blank.postcode) set(idx.postcode, postcode);
     if (!byPhone.date) set(idx.date, now);
     if (!byPhone.id) set(idx.id, nextId_(all.rows));
     return { ok: true, status: 'linked', member: build_(memberRows_().rows.filter(function (m) { return m.line === lineUserId; })[0]) };
   }
 
   const values = {
-    id: nextId_(all.rows), first: safe_(first), last: safe_(last), phone: phone, line: safe_(lineUserId),
-    lineName: safe_(b.displayName), consent: 'ยินยอม', date: now,
+    id: nextId_(all.rows), store: safe_(store), address: safe_(address), province: safe_(province), district: safe_(district),
+    subdistrict: safe_(subdistrict), postcode: postcode, first: safe_(first), last: safe_(last), phone: phone,
+    line: safe_(lineUserId), lineName: safe_(b.displayName), consent: 'ยินยอม', date: now,
   };
-  const width = all.sheet.getLastColumn();
-  const row = new Array(width).fill('');
+  const row = new Array(sh.getLastColumn()).fill('');
   Object.keys(values).forEach(function (k) { if (idx[k] >= 0) row[idx[k]] = values[k]; });
-  all.sheet.appendRow(row);
+  sh.appendRow(row);
   const created = memberRows_().rows.filter(function (m) { return m.line === lineUserId; })[0];
   return { ok: true, status: 'created', member: build_(created) };
 }

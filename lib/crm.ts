@@ -51,7 +51,13 @@ export async function getMember(lineUserId: string): Promise<CrmMember | null> {
 
 export async function registerMember(input: {
   lineUserId: string;
-  firstName: string;
+  storeName: string;
+  address?: string;
+  province: string;
+  district: string;
+  subdistrict: string;
+  postcode: string;
+  firstName: string; // ชื่อเจ้าของร้าน
   lastName: string;
   phone: string;
   consent: boolean;

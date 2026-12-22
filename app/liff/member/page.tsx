@@ -1,5 +1,5 @@
 'use client';
-// หน้าบัตรสมาชิก TCW ใน LINE (LIFF) — สมัคร / ผูกบัญชี / ดูแต้มและประวัติ
+// หน้าบัตรสมาชิก TCW ใน LINE (LIFF) — ร้านตัวแทนสมัคร / ผูกบัญชี / ดูแต้มและประวัติ
 // ติดตั้ง: npm i @line/liff   ENV: NEXT_PUBLIC_LIFF_ID
 // LIFF Endpoint URL: https://<โดเมนบอท>.vercel.app/liff/member
 
@@ -8,6 +8,7 @@ import type { CrmMember } from '@/lib/crm';
 
 type Liff = typeof import('@line/liff').default;
 
+type Province = { n: string; a: { n: string; t: [string, string][] }[] };
 const n = (v: number) => Number(v || 0).toLocaleString('th-TH');
 const TIER_BG: Record<string, string> = {
   Silver: 'linear-gradient(135deg,#5d6478,#a3abbe)',
@@ -22,7 +23,17 @@ export default function MemberPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ firstName: '', lastName: '', phone: '', consent: false });
+  const [form, setForm] = useState({
+    storeName: '', address: '', province: '', district: '', subdistrict: '', postcode: '',
+    firstName: '', lastName: '', phone: '', consent: false,
+  });
+  const [geo, setGeo] = useState<Province[]>([]);
+  const provinces = geo;
+  const districts = provinces.find(p => p.n === form.province)?.a ?? [];
+  const subdistricts = districts.find(a => a.n === form.district)?.t ?? [];
+  const postcodes = Array.from(new Set(subdistricts.filter(t => !form.subdistrict || t[0] === form.subdistrict).map(t => t[1])));
+  const complete = !!(form.storeName.trim() && form.province && form.district && form.subdistrict && form.postcode &&
+    form.firstName.trim() && form.lastName.trim() && form.phone.length === 10 && form.consent);
 
   async function api(payload: Record<string, unknown>, l: Liff) {
     const idToken = l.getIDToken();
@@ -36,6 +47,10 @@ export default function MemberPage() {
     if (!data.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด');
     return data;
   }
+
+  useEffect(() => {
+    fetch('/th-address.json').then(r => r.json()).then(setGeo).catch(() => setGeo([]));
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -60,7 +75,7 @@ export default function MemberPage() {
     try {
       const data = await api({ action: 'register', ...form }, liff);
       setMember(data.member);
-      setNotice(data.status === 'linked' ? 'พบข้อมูลสมาชิกเดิม แต้มเดิมขึ้นครบแล้วค่ะ' : 'ลงทะเบียนเรียบร้อย ยินดีต้อนรับค่ะ 🎉');
+      setNotice(data.status === 'linked' ? 'พบข้อมูลร้านเดิมแล้ว ผูกบัญชี LINE เรียบร้อยค่ะ' : 'ลงทะเบียนเรียบร้อย ยินดีต้อนรับค่ะ 🎉');
       setState('card');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -84,15 +99,47 @@ export default function MemberPage() {
 
       {state === 'register' && (
         <div className="box">
-          <h2>ลงทะเบียนสมาชิก</h2>
-          <p className="muted">สะสมแต้มทุกการซื้อ แลกของรางวัลที่หน้าร้าน<br />เคยเป็นสมาชิกที่ร้านแล้ว? กรอกชื่อและเบอร์เดิม แต้มเดิมจะขึ้นให้อัตโนมัติ</p>
+          <h2>สมัครสมาชิกใหม่</h2>
+          <p className="muted">ร้านที่มีในระบบแล้ว กรอกชื่อและเบอร์ที่ให้ไว้กับพนักงาน แต้มจะขึ้นให้อัตโนมัติ</p>
+          <label>ชื่อร้าน *</label>
+          <input value={form.storeName} onChange={e => setForm({ ...form, storeName: e.target.value })} placeholder="เช่น ชัยวัฒนาโฟนช็อป" />
+          <label>ที่อยู่</label>
+          <input value={form.address} autoComplete="street-address" onChange={e => setForm({ ...form, address: e.target.value })} placeholder="บ้านเลขที่ หมู่ ถนน" />
           <div className="two">
-            <div><label>ชื่อ</label>
+            <div><label>จังหวัด</label>
+              <select value={form.province} onChange={e => setForm({ ...form, province: e.target.value, district: '', subdistrict: '', postcode: '' })}>
+                <option value="">— เลือกจังหวัด —</option>
+                {provinces.map(p => <option key={p.n} value={p.n}>{p.n}</option>)}
+              </select></div>
+            <div><label>อำเภอ</label>
+              <select value={form.district} disabled={!form.province} onChange={e => setForm({ ...form, district: e.target.value, subdistrict: '', postcode: '' })}>
+                <option value="">— เลือกอำเภอ —</option>
+                {districts.map(a => <option key={a.n} value={a.n}>{a.n}</option>)}
+              </select></div>
+          </div>
+          <div className="two">
+            <div><label>ตำบล</label>
+              <select value={form.subdistrict} disabled={!form.district}
+                onChange={e => {
+                  const t = subdistricts.find(x => x[0] === e.target.value);
+                  setForm({ ...form, subdistrict: e.target.value, postcode: t ? t[1] : '' });
+                }}>
+                <option value="">— เลือกตำบล —</option>
+                {subdistricts.map(t => <option key={t[0]} value={t[0]}>{t[0]}</option>)}
+              </select></div>
+            <div><label>รหัสไปรษณีย์</label>
+              <select value={form.postcode} disabled={!form.subdistrict} onChange={e => setForm({ ...form, postcode: e.target.value })}>
+                <option value="">—</option>
+                {postcodes.map(z => <option key={z} value={z}>{z}</option>)}
+              </select></div>
+          </div>
+          <div className="two">
+            <div><label>ชื่อ เจ้าของร้าน</label>
               <input value={form.firstName} autoComplete="given-name" onChange={e => setForm({ ...form, firstName: e.target.value })} placeholder="ชื่อ" /></div>
             <div><label>นามสกุล</label>
               <input value={form.lastName} autoComplete="family-name" onChange={e => setForm({ ...form, lastName: e.target.value })} placeholder="นามสกุล" /></div>
           </div>
-          <label>เบอร์โทรศัพท์มือถือ</label>
+          <label>เบอร์โทร</label>
           <input value={form.phone} type="tel" inputMode="numeric" autoComplete="tel" maxLength={10}
             onChange={e => setForm({ ...form, phone: e.target.value.replace(/\D/g, '') })} placeholder="08xxxxxxxx" />
           <label className="consent">
@@ -100,8 +147,7 @@ export default function MemberPage() {
             <span>ยินยอมให้บริษัท ทีซีดับบลิว เทเลคอม จำกัด เก็บชื่อ เบอร์โทร และประวัติการซื้อ เพื่อใช้สะสมแต้มและแจ้งข้อมูลสมาชิกผ่าน LINE</span>
           </label>
           {error && <div className="err">{error}</div>}
-          <button disabled={busy || !form.firstName.trim() || !form.lastName.trim() || form.phone.length !== 10 || !form.consent} onClick={submit}>
-            {busy ? 'กำลังบันทึก…' : 'ลงทะเบียน'}</button>
+          <button disabled={busy || !complete} onClick={submit}>{busy ? 'กำลังบันทึก…' : 'ลงทะเบียน'}</button>
           <p className="muted sm center">ข้อมูลแต้มจะแสดงเฉพาะใน LINE ของคุณเท่านั้น</p>
         </div>
       )}
@@ -181,6 +227,8 @@ const css = `
   .consent{display:flex;gap:10px;align-items:flex-start;margin-top:16px;color:#13201f;font-size:13px;line-height:1.5}
   .consent input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#671cff}
   .center{text-align:center;margin:12px 0 0}
+  select{width:100%;box-sizing:border-box;padding:12px 10px;border:1px solid #e1d8fb;border-radius:12px;font:inherit;font-size:16px;background:#fff}
+  select:disabled{opacity:.5}
   input{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #e1d8fb;border-radius:12px;font:inherit;font-size:16px}
   button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;background:#06c755;color:#fff;font:inherit;font-weight:700;font-size:16px}
   button:disabled{opacity:.6}
