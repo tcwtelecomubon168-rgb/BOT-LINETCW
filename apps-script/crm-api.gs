@@ -99,7 +99,77 @@ const SALES_TAB = 'ยอดขาย';
 const COL_SALES = { doc: 1, date: 2, serial: 3, name: 5, price: 6, qty: 7, wh: 12 }; // ตำแหน่งคอลัมน์ (เริ่ม 0)
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('TCW CRM').addItem('นำเข้ายอดขาย → แต้ม', 'importSales').addToUi();
+  SpreadsheetApp.getUi().createMenu('TCW CRM')
+    .addItem('นำเข้ายอดขาย → แต้ม', 'importSales')
+    .addItem('ดูคลังที่ยังไม่ผูกร้าน', 'showUnlinked')
+    .addToUi();
+}
+
+/* ---------------- ช่วยผูกคลัง F- กับร้าน ----------------
+ * สร้างแท็บ "คลังที่ยังไม่ผูก": คลัง F- ที่มีแต้มแต่ยังไม่อยู่ในช่อง "คลัง F-" ของร้านใดเลย เรียงตามแต้ม
+ * พร้อม "ร้านที่น่าจะตรง" (เทียบชื่อร้านที่ลงทะเบียนกับชื่อท้ายรหัสคลัง) ให้เจ้าหน้าที่ตรวจแล้วคัดลอกรหัสไปวางเอง
+ * ระบบไม่ผูกให้อัตโนมัติ เพราะชื่อคลังซ้ำ/คล้ายกันได้ และผูกผิดร้านแต้มจะไปขึ้นให้คนผิด
+ */
+function whLabel_(wh) {
+  const m = /^F-[^-\s]*[-\s]?(.*)$/i.exec(wh);
+  return nameKey_(m ? m[1] : wh);
+}
+
+function lcs_(a, b) {
+  let best = 0;
+  let prev = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Array(b.length + 1).fill(0);
+    for (let j = 1; j <= b.length; j++) {
+      if (a[i - 1] === b[j - 1]) { cur[j] = prev[j - 1] + 1; if (cur[j] > best) best = cur[j]; }
+    }
+    prev = cur;
+  }
+  return best;
+}
+
+function showUnlinked() {
+  const ss = SpreadsheetApp.getActive();
+  const ui = SpreadsheetApp.getUi();
+  const members = memberRows_().rows;
+  const linked = {};
+  members.forEach(function (m) { m.wh.forEach(function (w) { linked[w] = true; }); });
+  const g = grid_(TAB.points);
+  const iWh = g.head.indexOf('คลัง F-'), iPts = g.head.indexOf('แต้ม'), iType = g.head.indexOf('ประเภท');
+  const sum = {};
+  for (let r = 1; r < g.values.length; r++) {
+    const w = trim_(g.values[r][iWh]).toUpperCase();
+    if (!w || linked[w] || trim_(g.values[r][iType]) !== 'ซื้อ') continue;
+    const s = sum[w] || (sum[w] = { units: 0, pts: 0 });
+    s.units += 1;
+    s.pts += Number(g.values[r][iPts]) || 0;
+  }
+  const list = Object.keys(sum).map(function (w) { return { wh: w, units: sum[w].units, pts: sum[w].pts }; })
+    .sort(function (a, b) { return b.pts - a.pts; });
+  const out = list.map(function (x) {
+    const label = whLabel_(x.wh);
+    let best = null, bestScore = 0;
+    members.forEach(function (m) {
+      const key = nameKey_(m.store);
+      if (!key || !label) return;
+      const s = lcs_(label, key);
+      if (s > bestScore) { bestScore = s; best = m; }
+    });
+    const ok = best && bestScore >= 4;
+    return [x.wh, x.units, x.pts, ok ? best.store : '', ok ? best.phone : ''];
+  });
+  let sh = ss.getSheetByName('คลังที่ยังไม่ผูก');
+  if (!sh) sh = ss.insertSheet('คลังที่ยังไม่ผูก');
+  sh.clear();
+  sh.getRange(1, 1, 1, 5).setValues([['คลัง F- (คัดลอกไปวางในแท็บ สมาชิก)', 'จำนวนเครื่อง', 'แต้มรวม', 'ร้านที่น่าจะตรง (ตรวจก่อนวาง)', 'เบอร์ร้านนั้น']]).setFontWeight('bold');
+  if (out.length) {
+    sh.getRange(2, 1, out.length, 1).setNumberFormat('@');
+    sh.getRange(2, 4, out.length, 2).setNumberFormat('@');
+    sh.getRange(2, 1, out.length, 5).setValues(out);
+  }
+  sh.setFrozenRows(1);
+  const noWh = members.filter(function (m) { return !m.wh.length; }).length;
+  ui.alert('สร้างแท็บ "คลังที่ยังไม่ผูก" แล้ว: ' + out.length + ' คลังที่ยังไม่ผูกร้านใด\nร้านที่ลงทะเบียนแต่ยังไม่มีคลัง: ' + noWh + ' ร้าน');
 }
 
 function importSales() {
