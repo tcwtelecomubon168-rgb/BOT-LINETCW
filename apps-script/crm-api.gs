@@ -122,6 +122,7 @@ function importSales() {
   if (pts.getLastRow() > 1) pts.getRange(2, iRef + 1, pts.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) seen[r[0]] = true; });
   const perDoc = {};
   const rows = [];
+  const gains = {}; // แต้มใหม่ของแต่ละคลังในรอบนี้ (ไว้แจ้งลูกค้า)
   let skipped = 0, dup = 0;
   for (let i = 1; i < data.length; i++) {
     const v = data[i];
@@ -141,13 +142,52 @@ function importSales() {
     row[head.indexOf('ประเภท')] = 'ซื้อ';
     row[head.indexOf('รายการ')] = safe_(v[COL_SALES.name]);
     row[head.indexOf('ยอดเงิน')] = amount;
-    row[head.indexOf('แต้ม')] = salePoints_(trim_(v[COL_SALES.name]), Number(String(v[COL_SALES.price]).replace(/,/g, '')) || 0) * qty;
+    const earned = salePoints_(trim_(v[COL_SALES.name]), Number(String(v[COL_SALES.price]).replace(/,/g, '')) || 0) * qty;
+    row[head.indexOf('แต้ม')] = earned;
+    gains[wh] = (gains[wh] || 0) + earned;
     row[iRef] = ref;
     rows.push(row);
   }
   if (rows.length) pts.getRange(pts.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
   src.clear(); // ล้างข้อมูลที่มี Serial ทิ้งทันที
   ui.alert('นำเข้าแล้ว ' + rows.length + ' เครื่อง · ซ้ำ(ข้าม) ' + dup + ' · ไม่เข้าเงื่อนไข ' + skipped);
+  if (rows.length) notifyGains_(gains, ui);
+}
+
+/* ---------------- แจ้งแต้มใหม่เข้า LINE ลูกค้า (ถามยืนยันก่อนส่งทุกครั้ง) ----------------
+ * ส่งผ่านเว็บบอท /api/crm-notify (ใช้ CRM_API_KEY เดียวกัน) · ข้อความสั้น 1 ข้อความต่อร้านต่อรอบนำเข้า
+ * ตั้ง Script property NOTIFY_URL ได้ถ้าโดเมนเปลี่ยน (ค่าเริ่มต้นด้านล่าง)
+ */
+const NOTIFY_URL_DEFAULT = 'https://bot-linetcw.vercel.app/api/crm-notify';
+
+function notifyGains_(gains, ui) {
+  const items = [];
+  memberRows_().rows.forEach(function (m) {
+    if (!m.line) return;
+    let gained = 0;
+    m.wh.forEach(function (w) { gained += gains[w] || 0; });
+    if (gained <= 0) return;
+    const built = build_(m);
+    items.push({ userId: m.line, gained: gained, balance: built.points, tier: built.tier, store: m.store });
+  });
+  if (!items.length) { ui.alert('ไม่มีร้านที่ผูก LINE และได้แต้มใหม่ในรอบนี้ จึงไม่มีอะไรให้แจ้ง'); return; }
+  const preview = items.slice(0, 10).map(function (i) { return '• ' + (i.store || '(ไม่มีชื่อร้าน)') + ' +' + i.gained; }).join('\n');
+  const ans = ui.alert('แจ้งแต้มใหม่เข้า LINE',
+    'จะส่งข้อความสั้นถึง ' + items.length + ' ร้าน\n' + preview + (items.length > 10 ? '\n…และอีก ' + (items.length - 10) + ' ร้าน' : '') +
+    '\n\n(ถ้าเป็นการนำเข้ายอดย้อนหลังครั้งแรก ควรกด "ไม่ส่ง")\nส่งเลยไหม?', ui.ButtonSet.YES_NO);
+  if (ans !== ui.Button.YES) { ui.alert('ไม่ได้ส่งข้อความ'); return; }
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('NOTIFY_URL') || NOTIFY_URL_DEFAULT;
+  const payload = {
+    key: props.getProperty('CRM_API_KEY'),
+    items: items.map(function (i) { return { userId: i.userId, gained: i.gained, balance: i.balance, tier: i.tier }; }),
+  };
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true,
+  });
+  let r = {};
+  try { r = JSON.parse(res.getContentText()); } catch (e) { /* ignore */ }
+  ui.alert(r.ok ? 'ส่งแล้ว ' + r.sent + ' ร้าน · ส่งไม่สำเร็จ ' + r.failed : 'ส่งไม่สำเร็จ: ' + (r.error || res.getResponseCode()));
 }
 
 /* ---------------- Web app ---------------- */
