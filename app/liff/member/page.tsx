@@ -90,7 +90,7 @@ export default function MemberPage() {
       <style>{css}</style>
       <div className="brand">
         <img className="logo" src="/logo-tcw.png" alt="TCW" />
-        <div><b>{m?.shopName || 'บริษัท ทีซีดับบลิว เทเลคอม จำกัด'}</b><small>{m?.tagline || 'จำหน่ายโทรศัพท์มือถือ'}</small></div>
+        <div><b>{m?.shopName || 'บริษัท ทีซีดับบลิว เทเลคอม จำกัด'}</b>{m?.tagline ? <small>{m.tagline}</small> : null}</div>
       </div>
 
       {state === 'loading' && <div className="box muted">กำลังโหลด…</div>}
