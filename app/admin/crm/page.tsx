@@ -1,13 +1,14 @@
 'use client';
 // หน้าแอดมิน: เลือกร้านเพื่อดูแต้ม (ดูอย่างเดียว) · เข้าด้วย ADMIN_PASSWORD
 import { useEffect, useMemo, useState } from 'react';
+import { TierPano, PANO_CSS } from "@/app/_components/HalongPano";
 import type { CrmAdminInfo, CrmAdminRow, CrmMember } from '@/lib/crm';
 
 const n = (v: number) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const TIER_BG: Record<string, string> = {
   Silver: 'linear-gradient(135deg,#5d6478,#a3abbe)',
   Gold: 'linear-gradient(135deg,#9a6b12,#e6b84f)',
-  Platinum: 'linear-gradient(135deg,#4a10c9,#8448ff 60%,#c1a3fd)',
+  Platinum: 'linear-gradient(135deg,#0d0f13,#272b33 55%,#5a6170)',
 };
 
 async function api(body: Record<string, unknown>) {
@@ -111,6 +112,7 @@ export default function AdminCrm() {
           <button className="ghost" style={{ marginBottom: 10 }} onClick={() => setSel(null)}>← กลับไปเลือกร้าน</button>
           {err && <div className="err">{err}</div>}
           <div className="card" style={{ background: TIER_BG[m.tier] || TIER_BG.Silver }}>
+            <TierPano tier={m.tier} />
             <div className="row"><span className="cap">มุมมองแอดมิน</span><span className="tier">{m.tier.toUpperCase()}</span></div>
             <div className="pts">{n(m.points)}<small>แต้มคงเหลือ</small></div>
             <div className="name">{m.name}</div>
@@ -167,6 +169,7 @@ const css = `
   .item .right{text-align:right;flex:none}.item .right b{font-size:20px;color:#4a18c4}
   .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .card{color:#fff;border-radius:22px;padding:20px;box-shadow:0 18px 36px -14px #671cff88;margin-bottom:12px;position:relative;overflow:hidden}
+  ${PANO_CSS}
   .card::after{content:'';position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:#ffffff1f}
   .card .cap{font-size:11px;letter-spacing:1.5px;opacity:.8;font-weight:700}
   .card .tier{font-weight:800;letter-spacing:1px}

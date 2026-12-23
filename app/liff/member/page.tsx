@@ -4,6 +4,7 @@
 // LIFF Endpoint URL: https://<โดเมนบอท>.vercel.app/liff/member
 
 import { useEffect, useState } from 'react';
+import { TierPano, PANO_CSS } from "@/app/_components/HalongPano";
 import type { CrmMember } from '@/lib/crm';
 
 type Liff = typeof import('@line/liff').default;
@@ -13,7 +14,7 @@ const n = (v: number) => Number(v || 0).toLocaleString('th-TH');
 const TIER_BG: Record<string, string> = {
   Silver: 'linear-gradient(135deg,#5d6478,#a3abbe)',
   Gold: 'linear-gradient(135deg,#9a6b12,#e6b84f)',
-  Platinum: 'linear-gradient(135deg,#4a10c9,#8448ff 60%,#c1a3fd)',
+  Platinum: 'linear-gradient(135deg,#0d0f13,#272b33 55%,#5a6170)',
 };
 
 export default function MemberPage() {
@@ -156,6 +157,7 @@ export default function MemberPage() {
         <>
           {notice && <div className="ok">{notice}</div>}
           <div className="card" style={{ background: TIER_BG[m.tier] || TIER_BG.Silver }}>
+            <TierPano tier={m.tier} />
             <div className="row"><img className="cardlogo" src="/logo-tcw.png" alt="TCW" /><span className="tier">{m.tier.toUpperCase()}</span></div>
             <div className="pts">{n(m.points)}<small>แต้มคงเหลือ</small></div>
             <div className="name">{m.name}</div>
@@ -211,6 +213,7 @@ const css = `
   .brand .logo{height:38px;width:auto;padding-right:12px;border-right:1px solid #e9e3fa}
   .brand b{display:block;font-size:14px}.brand small{color:#6b6582;font-size:12px}
   .card{color:#fff;border-radius:22px;padding:20px;box-shadow:0 18px 36px -14px #671cff88;margin-bottom:12px;position:relative;overflow:hidden}
+  ${PANO_CSS}
   .card::after{content:'';position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:#ffffff1f}
   .cardlogo{height:24px;filter:brightness(0) invert(1)}
   .card .cap{font-size:11px;letter-spacing:1.5px;opacity:.8;font-weight:700}
