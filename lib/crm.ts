@@ -3,7 +3,12 @@
 
 export type CrmHistory = { type: 'buy' | 'redeem'; date: string; item: string; points: number };
 
+export type CrmCampaign = { start: string; end: string; daysLeft: number; started: boolean };
+
 export type CrmMember = {
+  campaign?: CrmCampaign;
+  entitlement?: string;
+  totalEarned?: number;
   id: string;
   name: string;
   phone: string;

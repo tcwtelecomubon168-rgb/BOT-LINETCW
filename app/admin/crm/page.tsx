@@ -1,6 +1,7 @@
 'use client';
 // หน้าแอดมิน: เลือกร้านเพื่อดูแต้ม (ดูอย่างเดียว) · เข้าด้วย ADMIN_PASSWORD
 import { useEffect, useMemo, useState } from 'react';
+import CampaignLine from "@/app/_components/CampaignLine";
 import { TierPano, PANO_CSS } from "@/app/_components/HalongPano";
 import type { CrmAdminInfo, CrmAdminRow, CrmMember } from '@/lib/crm';
 
@@ -9,6 +10,7 @@ const TIER_BG: Record<string, string> = {
   Silver: 'linear-gradient(135deg,#5d6478,#a3abbe)',
   Gold: 'linear-gradient(135deg,#9a6b12,#e6b84f)',
   Platinum: 'linear-gradient(135deg,#0d0f13,#272b33 55%,#5a6170)',
+  Diamond: 'linear-gradient(135deg,#0a4f6e,#1d9bc9 55%,#7fd6ef)',
 };
 
 async function api(body: Record<string, unknown>) {
@@ -122,16 +124,18 @@ export default function AdminCrm() {
             <div><b>เจ้าของ:</b> {sel.info.owner || '-'}</div>
             <div><b>LINE:</b> {sel.info.linked ? '✅ ผูกแล้ว' : '⚪ ยังไม่ผูก'}</div>
             <div><b>คลัง F- ที่ผูก:</b> {sel.info.wh.length ? sel.info.wh.join(', ') : <span className="warn">ยังไม่ผูก (แต้มเป็น 0)</span>}</div>
+            <CampaignLine c={m.campaign} />
             {m.nextTier && <div><b>ระดับถัดไป:</b> {m.nextTier.name} อีก {n(m.nextTier.need)} แต้ม</div>}
           </div>
           {!!m.rewards?.length && (
             <div className="box">
-              <h3>ของรางวัล</h3>
+              <h3>{m.entitlement ? 'สิทธิ์ทริป' : 'ของรางวัล'}</h3>
+              {m.entitlement && <div className="ok">🎉 สิทธิ์ของคุณ: <b>{m.entitlement}</b></div>}
               {m.rewards.map((r, i) => (
                 <div className="rw" key={i}>
-                  <div className="row sm"><b>{r.name}</b><span className={r.need === 0 ? 'plus' : 'need'}>{r.need === 0 ? '✅ แลกได้แล้ว' : `อีก ${n(r.need)} แต้ม`}</span></div>
-                  <div className="bar"><i style={{ width: `${Math.min(100, (m.points / (r.points || 1)) * 100)}%` }} /></div>
-                  <div className="sm muted">ใช้ {n(r.points)} แต้ม</div>
+                  <div className="row sm"><b>{r.name}</b><span className={r.need === 0 ? 'plus' : 'need'}>{r.need === 0 ? '✅ ได้สิทธิ์แล้ว' : `อีก ${n(r.need)} แต้ม`}</span></div>
+                  <div className="bar"><i style={{ width: `${Math.min(100, ((m.totalEarned ?? m.points) / (r.points || 1)) * 100)}%` }} /></div>
+                  <div className="sm muted">ได้สิทธิ์เมื่อสะสมครบ {n(r.points)} แต้ม</div>
                 </div>
               ))}
               <div className="sm muted" style={{ marginTop: 10 }}>* ห้ามซื้อขาย โอนสิทธิ์ หรือแลกเปลี่ยนเป็นเงินสดทุกกรณี</div>
@@ -182,5 +186,6 @@ const css = `
   .hist:last-child{border-bottom:0}.hist small{display:block;color:#5d6b6a;font-size:12px}
   .rw{padding:10px 0;border-bottom:1px solid #f0edf7}.rw:last-child{border-bottom:0}
   .need{color:#671cff;font-weight:700}.plus{color:#1f8a5b;font-weight:700}.minus{color:#c0392b;font-weight:700}
+  .ok{background:#e6f4ec;color:#1f8a5b;padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:14px}
   .err{background:#fbeaea;color:#c0392b;padding:10px 12px;border-radius:10px;margin:8px 0;font-size:14px}
 `;

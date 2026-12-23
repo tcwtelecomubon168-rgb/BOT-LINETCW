@@ -102,6 +102,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('TCW CRM')
     .addItem('นำเข้ายอดขาย → แต้ม', 'importSales')
     .addItem('ดูคลังที่ยังไม่ผูกร้าน', 'showUnlinked')
+    .addItem('ตั้งเตือนแคมเปญอัตโนมัติ (30 วันก่อนหมดเวลา)', 'installReminderTrigger')
     .addToUi();
 }
 
@@ -377,6 +378,66 @@ function settings_() {
   return out;
 }
 
+/* ---------------- ระยะเวลาสะสมแต้ม ----------------
+ * ค่าตั้งต้น 1 ธ.ค. 2026 (2569) – 30 พ.ย. 2027 (2570) · เปลี่ยนได้ที่แท็บ "ตั้งค่า": หัวข้อ "เริ่มสะสม" / "สิ้นสุดสะสม" (พิมพ์เป็น ปปปป-ดด-วว แบบ ค.ศ. เช่น 2027-11-30)
+ * daysLeft: จำนวนวันที่เหลือจนถึงวันสิ้นสุด (0 = วันสุดท้าย, ติดลบ = หมดเวลาแล้ว)
+ */
+const CAMPAIGN_DEFAULT = { start: '2026-12-01', end: '2027-11-30' };
+
+function ymd_(v, fallback) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  const s = trim_(v);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : fallback;
+}
+
+function campaign_() {
+  const st = settings_();
+  const start = ymd_(st['เริ่มสะสม'], CAMPAIGN_DEFAULT.start);
+  const end = ymd_(st['สิ้นสุดสะสม'], CAMPAIGN_DEFAULT.end);
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const day = function (s) { return Date.parse(s + 'T00:00:00Z'); };
+  return { start: start, end: end, daysLeft: Math.round((day(end) - day(today)) / 86400000), started: today >= start };
+}
+
+/* ---------------- แจ้งเตือนก่อนหมดเวลาสะสม 30 วัน (อัตโนมัติ) ----------------
+ * ติดตั้งครั้งเดียวจากเมนู "ตั้งเตือนแคมเปญอัตโนมัติ" → ตั้งทริกเกอร์รายวันเวลา ~9 โมง
+ * เมื่อเหลือ 1–30 วันจะส่งข้อความสั้นถึงทุกร้านที่ผูก LINE ครั้งเดียว (จำสถานะด้วย Script property กันส่งซ้ำ)
+ */
+function installReminderTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'campaignReminder') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('campaignReminder').timeBased().everyDays(1).atHour(9).create();
+  SpreadsheetApp.getUi().alert('ตั้งเตือนอัตโนมัติแล้ว: ระบบตรวจทุกวัน และจะส่งแจ้งเตือนครั้งเดียวเมื่อเหลือไม่เกิน 30 วันก่อนหมดเวลาสะสม');
+}
+
+function campaignReminder() {
+  const c = campaign_();
+  if (!(c.daysLeft > 0 && c.daysLeft <= 30)) return;
+  const props = PropertiesService.getScriptProperties();
+  const flag = 'REMIND_SENT_' + c.end;
+  if (props.getProperty(flag)) return;
+  const items = [];
+  memberRows_().rows.forEach(function (m) {
+    if (!m.line) return;
+    const b = build_(m);
+    items.push({ userId: m.line, balance: b.points, tier: b.tier });
+  });
+  if (!items.length) return;
+  const url = props.getProperty('NOTIFY_URL') || NOTIFY_URL_DEFAULT;
+  let okAll = true;
+  for (let i = 0; i < items.length; i += 300) {
+    const res = UrlFetchApp.fetch(url, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ key: props.getProperty('CRM_API_KEY'), kind: 'expiry', end: c.end, daysLeft: c.daysLeft, items: items.slice(i, i + 300) }),
+    });
+    let r = {};
+    try { r = JSON.parse(res.getContentText()); } catch (e) { /* ignore */ }
+    if (!r.ok) okAll = false;
+  }
+  if (okAll) props.setProperty(flag, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+}
+
 function tiers_() {
   const t = grid_(TAB.tiers).values.slice(1)
     .filter(function (r) { return trim_(r[0]); })
@@ -466,8 +527,23 @@ function build_(m) {
     .filter(function (r) { return trim_(r[0]) && Number(r[1]) > 0; })
     .map(function (r) {
       const need = Number(r[1]);
-      return { name: trim_(r[0]), points: need, need: Math.max(0, need - p.balance) };
+      // สิทธิ์ทริป: ได้เมื่อ "แต้มสะสมทั้งหมด" ถึงเกณฑ์ (ไม่หักแต้ม)
+      // คอลัมน์ C (ไม่บังคับ) "แสดงเมื่อสะสมถึง": ซ่อนแถวนี้จนกว่าแต้มสะสมจะถึงค่านี้
+      return { name: trim_(r[0]), points: need, need: Math.max(0, need - p.earned), reveal: Number(r[2]) || 0 };
     });
+  // สรุปสิทธิ์: แต่ละแถวในแท็บ "ของรางวัล" = 1 ที่นั่ง · แถวที่ชื่อปลายทางเดียวกันนับรวมกัน
+  const seats = {}, order = [];
+  rewards.forEach(function (r) {
+    if (r.need !== 0) return;
+    const key = r.name.replace(/\s*(เพิ่ม(อีก)?\s*)?\d*\s*ที่นั่ง\s*$/, '').trim();
+    if (!seats[key]) { seats[key] = 0; order.push(key); }
+    seats[key] += 1;
+  });
+  // ลูกค้าเลือกไปได้ทริปเดียว: ถ้าปลดล็อกมากกว่า 1 ปลายทาง แสดงเป็นตัวเลือก "หรือ" พร้อมจำนวนที่นั่งของแต่ละทริป
+  const parts = order.map(function (k) { return k + ' ' + seats[k] + ' ที่นั่ง'; });
+  // แสดงรายละเอียดสิทธิ์/เลือกทริปเมื่อมีแถวที่ซ่อนไว้ถูกเปิดแล้วเท่านั้น (เช่น สะสมถึง 300)
+  const detail = rewards.some(function (r) { return r.reveal > 0 && p.earned >= r.reveal; });
+  const entitlement = !detail ? '' : parts.length > 1 ? 'เลือกทริปใดทริปหนึ่ง: ' + parts.join(' หรือ ') : parts.join('');
   return {
     id: m.id,
     name: m.store || (m.first + ' ' + m.last).trim(),
@@ -480,9 +556,12 @@ function build_(m) {
     nextTier: next ? { name: next.name, need: Math.max(0, next.min - p.earned), target: next.min } : null,
     bahtPerPoint: Number(st['บาทต่อแต้ม']) || 0,
     rule: st['กติกา'] || '',
+    campaign: campaign_(),
     shopName: st['ชื่อร้าน'] || 'TCW',
     tagline: st['สโลแกน'] || '',
-    rewards: rewards,
+    rewards: rewards.filter(function (r) { return p.earned >= r.reveal; }).map(function (r) { return { name: r.name, points: r.points, need: r.need }; }),
+    entitlement: entitlement,
+    totalEarned: p.earned,
     history: p.history,
   };
 }

@@ -4,6 +4,7 @@
 // LIFF Endpoint URL: https://<โดเมนบอท>.vercel.app/liff/member
 
 import { useEffect, useState } from 'react';
+import CampaignLine from "@/app/_components/CampaignLine";
 import { TierPano, PANO_CSS } from "@/app/_components/HalongPano";
 import type { CrmMember } from '@/lib/crm';
 
@@ -15,6 +16,7 @@ const TIER_BG: Record<string, string> = {
   Silver: 'linear-gradient(135deg,#5d6478,#a3abbe)',
   Gold: 'linear-gradient(135deg,#9a6b12,#e6b84f)',
   Platinum: 'linear-gradient(135deg,#0d0f13,#272b33 55%,#5a6170)',
+  Diamond: 'linear-gradient(135deg,#0a4f6e,#1d9bc9 55%,#7fd6ef)',
 };
 
 export default function MemberPage() {
@@ -171,18 +173,20 @@ export default function MemberPage() {
                 <div className="bar"><i style={{ width: `${pct}%` }} /></div>
               </>
             ) : <div className="sm">ระดับสูงสุดแล้ว 🎉</div>}
+            <CampaignLine c={m.campaign} />
             <div className="sm muted" style={{ marginTop: 8 }}>สมาชิกตั้งแต่ {m.joined}</div>
             <div className="sm muted">แสดงบัตรนี้ที่หน้าร้านเพื่อรับแต้มหรือแลกของรางวัล</div>
           </div>
 
           {!!m.rewards?.length && (
             <div className="box">
-              <h3>ของรางวัล</h3>
+              <h3>{m.entitlement ? 'สิทธิ์ทริป' : 'ของรางวัล'}</h3>
+              {m.entitlement && <div className="ok">🎉 สิทธิ์ของคุณ: <b>{m.entitlement}</b></div>}
               {m.rewards.map((r, i) => (
                 <div className="rw" key={i}>
-                  <div className="row sm"><b>{r.name}</b><span className={r.need === 0 ? 'plus' : 'need'}>{r.need === 0 ? '✅ แลกได้แล้ว' : `อีก ${n(r.need)} แต้ม`}</span></div>
-                  <div className="bar"><i style={{ width: `${Math.min(100, (m.points / (r.points || 1)) * 100)}%` }} /></div>
-                  <div className="sm muted">ใช้ {n(r.points)} แต้ม{r.need === 0 ? ' · ติดต่อพนักงานเพื่อแลก' : ''}</div>
+                  <div className="row sm"><b>{r.name}</b><span className={r.need === 0 ? 'plus' : 'need'}>{r.need === 0 ? '✅ ได้สิทธิ์แล้ว' : `อีก ${n(r.need)} แต้ม`}</span></div>
+                  <div className="bar"><i style={{ width: `${Math.min(100, ((m.totalEarned ?? m.points) / (r.points || 1)) * 100)}%` }} /></div>
+                  <div className="sm muted">ได้สิทธิ์เมื่อสะสมครบ {n(r.points)} แต้ม{r.need === 0 ? ' · ติดต่อพนักงานเพื่อรับสิทธิ์' : ''}</div>
                 </div>
               ))}
               <div className="sm muted" style={{ marginTop: 10 }}>* ห้ามซื้อขาย โอนสิทธิ์ หรือแลกเปลี่ยนเป็นเงินสดทุกกรณี</div>
