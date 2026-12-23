@@ -132,6 +132,7 @@ export default function AdminCrm() {
                   <div className="sm muted">ใช้ {n(r.points)} แต้ม</div>
                 </div>
               ))}
+              <div className="sm muted" style={{ marginTop: 10 }}>* ห้ามซื้อขาย โอนสิทธิ์ หรือแลกเปลี่ยนเป็นเงินสดทุกกรณี</div>
             </div>
           )}
           <div className="box">
