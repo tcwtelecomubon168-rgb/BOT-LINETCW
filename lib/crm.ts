@@ -21,7 +21,15 @@ export type CrmMember = {
   history: CrmHistory[];
 };
 
-type CrmResult = { ok: boolean; error?: string; status?: string; member?: CrmMember | null };
+export type CrmAdminRow = {
+  id: string; store: string; owner: string; phone: string; wh: number; linked: boolean; points: number; tier: string;
+};
+export type CrmAdminInfo = { store: string; owner: string; phoneFull: string; wh: string[]; linked: boolean };
+
+type CrmResult = {
+  ok: boolean; error?: string; status?: string; member?: CrmMember | null;
+  members?: CrmAdminRow[]; info?: CrmAdminInfo;
+};
 
 async function callCrm(body: Record<string, unknown>): Promise<CrmResult> {
   const url = process.env.CRM_API_URL;
@@ -66,4 +74,17 @@ export async function registerMember(input: {
   const r = await callCrm({ action: 'register', ...input });
   if (!r.ok || !r.member) throw new Error(r.error || 'สมัครไม่สำเร็จ');
   return { status: r.status || 'created', member: r.member };
+}
+
+// ---- หน้าแอดมิน (เรียกหลังตรวจรหัสผ่านแอดมินแล้วเท่านั้น) ----
+export async function adminListMembers(): Promise<CrmAdminRow[]> {
+  const r = await callCrm({ action: 'adminList' });
+  if (!r.ok) throw new Error(r.error || 'CRM error');
+  return r.members ?? [];
+}
+
+export async function adminGetMember(id: string): Promise<{ member: CrmMember; info: CrmAdminInfo }> {
+  const r = await callCrm({ action: 'adminMember', id });
+  if (!r.ok || !r.member || !r.info) throw new Error(r.error || 'ไม่พบร้านนี้');
+  return { member: r.member, info: r.info };
 }

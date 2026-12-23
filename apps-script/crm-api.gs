@@ -284,6 +284,8 @@ function doPost(e) {
   try {
     if (b.action === 'member') return out_({ ok: true, member: memberByLine_(trim_(b.lineUserId)) });
     if (b.action === 'register') return out_(register_(b));
+    if (b.action === 'adminList') return out_(adminList_());
+    if (b.action === 'adminMember') return out_(adminMember_(trim_(b.id)));
     return out_({ ok: false, error: 'bad request' });
   } catch (err) {
     return out_({ ok: false, error: 'ระบบสมาชิกขัดข้อง กรุณาลองใหม่อีกครั้ง' });
@@ -324,10 +326,42 @@ function fmtDate_(d) {
   return d instanceof Date ? Utilities.formatDate(d, TZ, 'dd/MM/yyyy') : trim_(d);
 }
 
+let GRID_CACHE = null; // เปิดเฉพาะตอนดึงรายการร้านทั้งหมด (อ่านแต่ละแท็บครั้งเดียว) · ห้ามเปิดตอนมีการเขียนชีต
+
 function grid_(name) {
+  if (GRID_CACHE && GRID_CACHE[name]) return GRID_CACHE[name];
   const sheet = SpreadsheetApp.getActive().getSheetByName(name);
   if (!sheet) throw new Error('missing tab ' + name + ' (รัน setup ก่อน)');
-  return { sheet: sheet, values: sheet.getDataRange().getValues(), head: sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(trim_) };
+  const g = { sheet: sheet, values: sheet.getDataRange().getValues(), head: sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(trim_) };
+  if (GRID_CACHE) GRID_CACHE[name] = g;
+  return g;
+}
+
+/* ---------------- สำหรับหน้าแอดมิน (เว็บบอทตรวจรหัสผ่านแอดมินแล้วเรียกมา) ---------------- */
+
+function adminList_() {
+  GRID_CACHE = {};
+  try {
+    const list = memberRows_().rows.map(function (m) {
+      const p = pointsOf_(m.wh);
+      const tier = tierFor_(tiers_(), p.earned);
+      return {
+        id: m.id, store: m.store, owner: (m.first + ' ' + m.last).trim(), phone: m.phone,
+        wh: m.wh.length, linked: !!m.line, points: p.balance, tier: tier.name,
+      };
+    });
+    return { ok: true, members: list };
+  } finally {
+    GRID_CACHE = null;
+  }
+}
+
+function adminMember_(id) {
+  const all = memberRows_().rows;
+  const m = all.filter(function (x) { return x.id && x.id === id; })[0];
+  if (!m) return { ok: false, error: 'ไม่พบร้านนี้' };
+  const card = build_(m);
+  return { ok: true, member: card, info: { store: m.store, owner: (m.first + ' ' + m.last).trim(), phoneFull: m.phone, wh: m.wh, linked: !!m.line } };
 }
 
 function settings_() {
