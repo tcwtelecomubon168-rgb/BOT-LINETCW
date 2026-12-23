@@ -183,6 +183,7 @@ export default function MemberPage() {
                   <div className="sm muted">ใช้ {n(r.points)} แต้ม{r.need === 0 ? ' · ติดต่อพนักงานเพื่อแลก' : ''}</div>
                 </div>
               ))}
+              <div className="sm muted" style={{ marginTop: 10 }}>* ห้ามซื้อขาย โอนสิทธิ์ หรือแลกเปลี่ยนเป็นเงินสดทุกกรณี</div>
             </div>
           )}
 
