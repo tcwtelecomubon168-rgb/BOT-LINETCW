@@ -180,7 +180,7 @@ export default function MemberPage() {
 
           {!!m.rewards?.length && (
             <div className="box">
-              <h3>{m.entitlement ? 'สิทธิ์ทริป' : 'ของรางวัล'}</h3>
+              <h3>สิทธิ์ทริป</h3>
               {m.entitlement && <div className="ok">🎉 สิทธิ์ของคุณ: <b>{m.entitlement}</b></div>}
               {m.rewards.map((r, i) => (
                 <div className="rw" key={i}>
