@@ -129,8 +129,13 @@ function lcs_(a, b) {
 }
 
 function showUnlinked() {
+  const r = buildUnlinked_();
+  SpreadsheetApp.getUi().alert('สร้างแท็บ "คลังที่ยังไม่ผูก" แล้ว: ' + r.count + ' คลังที่ยังไม่ผูกร้านใด\nร้านที่ลงทะเบียนแต่ยังไม่มีคลัง: ' + r.noWh + ' ร้าน');
+}
+
+// สร้าง/รีเฟรชแท็บ "คลังที่ยังไม่ผูก" (เรียกอัตโนมัติหลังนำเข้ายอดขายด้วย)
+function buildUnlinked_() {
   const ss = SpreadsheetApp.getActive();
-  const ui = SpreadsheetApp.getUi();
   const members = memberRows_().rows;
   const linked = {};
   members.forEach(function (m) { m.wh.forEach(function (w) { linked[w] = true; }); });
@@ -169,7 +174,7 @@ function showUnlinked() {
   }
   sh.setFrozenRows(1);
   const noWh = members.filter(function (m) { return !m.wh.length; }).length;
-  ui.alert('สร้างแท็บ "คลังที่ยังไม่ผูก" แล้ว: ' + out.length + ' คลังที่ยังไม่ผูกร้านใด\nร้านที่ลงทะเบียนแต่ยังไม่มีคลัง: ' + noWh + ' ร้าน');
+  return { count: out.length, noWh: noWh };
 }
 
 function importSales() {
@@ -220,7 +225,9 @@ function importSales() {
   }
   if (rows.length) pts.getRange(pts.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
   src.clear(); // ล้างข้อมูลที่มี Serial ทิ้งทันที
-  ui.alert('นำเข้าแล้ว ' + rows.length + ' เครื่อง · ซ้ำ(ข้าม) ' + dup + ' · ไม่เข้าเงื่อนไข ' + skipped);
+  const un = buildUnlinked_(); // รีเฟรชแท็บ "คลังที่ยังไม่ผูก" ให้ตรงกับแต้มล่าสุดทันที
+  ui.alert('นำเข้าแล้ว ' + rows.length + ' เครื่อง · ซ้ำ(ข้าม) ' + dup + ' · ไม่เข้าเงื่อนไข ' + skipped +
+    '\nอัปเดตแท็บ "คลังที่ยังไม่ผูก" แล้ว: ค้างผูก ' + un.count + ' คลัง');
   if (rows.length) notifyGains_(gains, ui);
 }
 
