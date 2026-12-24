@@ -62,6 +62,7 @@ import {
 } from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
+import { smallTalkReply } from "@/lib/small-talk";
 import { asksHubCode, HUB_CODE_NOTE, HUB_CODE_REPLY } from "@/lib/hub-code";
 import { asksTecnoInstallment, TECNO_TABLE_NOTE, tecnoTableCard } from "@/lib/tecno-installment";
 import { needsThaiReading, thaiReadings } from "@/lib/shop-reading";
@@ -543,6 +544,16 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await reply(token, userId, HUB_CODE_REPLY);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", HUB_CODE_NOTE);
+    return;
+  }
+
+  // คำถามเล่น ๆ ที่ร้านกำหนดคำตอบไว้ (เช่น "จริงมั๊ยเนี่ย" → "จริงสิ")
+  const chat = smallTalkReply(text);
+  if (chat) {
+    console.log(JSON.stringify({ intent: "other", topic: "small_talk", by: "code" }));
+    await reply(token, userId, chat);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", chat);
     return;
   }
 
