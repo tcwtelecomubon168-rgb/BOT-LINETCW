@@ -15,7 +15,7 @@ import { cutBranchCard } from "@/lib/cut-card";
 import { verifyPrice } from "@/lib/verify-price";
 import { fixTypos } from "@/lib/typos";
 import { isCashContext, priceAnswer } from "@/lib/price-answer";
-import { PRICE_LIST_REPLY } from "@/lib/constants";
+import { DEFAULT_REPLY, PRICE_LIST_REPLY } from "@/lib/constants";
 import { asksPriceList } from "@/lib/price-list";
 import { asksCashPriceWithoutModel, CASH_PRICE_ASK_REPLY } from "@/lib/cash-price";
 import { notifyStaff, type HandoffReason } from "@/lib/handoff";
@@ -30,7 +30,7 @@ import { buildPrompt } from "@/lib/prompt";
 import { findBoxPrice } from "@/lib/box-price";
 import { asCashCard, cashPriceCard, priceCard } from "@/lib/price-card";
 import { textCard } from "@/lib/text-cards";
-import { creditPickCard, exampleCard, menuCard, menuFollowUp } from "@/lib/ask-menu";
+import { asksMoreInfo, creditPickCard, exampleCard, menuCard, menuFollowUp } from "@/lib/ask-menu";
 import { isAcknowledgement } from "@/lib/acknowledge";
 import {
   hasRecentPhoto,
@@ -543,6 +543,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await reply(token, userId, HUB_CODE_REPLY);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", HUB_CODE_NOTE);
+    return;
+  }
+
+  // ลูกค้าพิมพ์ "สอบถามเพิ่มเติม" → การ์ดเมนูหัวข้อ
+  if (asksMoreInfo(text)) {
+    console.log(JSON.stringify({ intent: "other", topic: "more_info_menu", by: "code" }));
+    await reply(token, userId, DEFAULT_REPLY);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", DEFAULT_REPLY);
     return;
   }
 

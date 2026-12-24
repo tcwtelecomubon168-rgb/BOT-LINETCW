@@ -19,6 +19,12 @@ const CHOICE_COLORS: Record<string, [string, string]> = {
 };
 const colorOf = (label: string): [string, string] => CHOICE_COLORS[label] ?? [GREEN, LIGHT];
 
+// ลูกค้าพิมพ์ "สอบถามเพิ่มเติม" (มีคำนำ/คำลงท้ายได้ แต่ห้ามมีเรื่องอื่นปน) → ขึ้นการ์ดเมนูหัวข้อ
+export const asksMoreInfo = (text: string) =>
+  /^(?:สวัสดี(?:ค่ะ|คะ|ครับ|คับ)?)?\s*(?:ขอ|อยาก|ต้องการ|รบกวน)?\s*สอบถาม\s*เพิ่มเติม\s*(?:หน่อย|ด้วย|นะ|เลย|ได้ไหม|ได้มั้ย)?\s*(?:ค่ะ|คะ|ครับ|คับ|นะคะ|นะครับ|จ้า)?[.!\s]*$/.test(
+    text.trim(),
+  );
+
 export function menuCard(reply: string): messagingApi.FlexMessage | undefined {
   if (reply !== DEFAULT_REPLY) return undefined;
   return {
