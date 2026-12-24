@@ -42,7 +42,7 @@ export function splitShopCode(text: string) {
   return found ? { name: found[0].trim(), code: found[1].toUpperCase() } : undefined;
 }
 
-export const SHOP_NAME_ASK = "รบกวนพิมพ์ ขอสต๊อก ตามด้วยชื่อร้านด้วยนะคะ เช่น ขอสต๊อก บ้านมือถือ";
+export const SHOP_NAME_ASK = "รบกวนพิมพ์ ขอสต๊อก ตามด้วยชื่อร้านด้วยนะคะ เช่น ขอสต๊อก ขายดีโมบาย";
 
 // คำถามรหัสร้านเก็บชื่อร้านไว้ในตัว จึงตอบต่อได้จากประวัติแชท
 const CODE_ASK = /^มีร้านชื่อ "(.+)" รบกวนแจ้งรหัสร้าน/;
