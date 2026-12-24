@@ -115,7 +115,7 @@ export function creditPickCard(reply: string): messagingApi.FlexMessage | undefi
   };
 }
 
-const STAFF_REPLY = "แอดมินส่งเรื่องให้เจ้าหน้าที่แจ้งรายละเอียดให้นะคะ";
+const LOCK_INTRO = "ขั้นตอนการล๊อคเครื่อง (S Leasing MDM) ตามภาพด้านล่างเลยค่ะ เลื่อนดูได้ทั้ง 3 ภาพ หากติดขัดตรงไหนแจ้งแอดมินได้เลยนะคะ";
 
 const FOLLOW_UP: Record<string, string> = {
   สอบถามราคา: PRICE_ASK_REPLY,
@@ -123,22 +123,20 @@ const FOLLOW_UP: Record<string, string> = {
   ตัดเครื่องสาขา: "คุณลูกค้าต้องการตัดเครื่องรุ่นและความจุไหนคะ",
   แจ้งปัญหาการใช้งานแอพ: APP_INTRO,
   ขั้นตอนการเช็คเครดิต: CREDIT_REPLY,
-  // ยังไม่มีข้อความขั้นตอนจากร้าน → ส่งเรื่องให้เจ้าหน้าที่ตอบ (เปลี่ยนเป็นข้อความขั้นตอนได้ที่นี่)
-  ขั้นตอนการล๊อคเครื่อง: STAFF_REPLY,
+  ขั้นตอนการล๊อคเครื่อง: LOCK_INTRO,
 };
 
 // หัวข้อที่ตอบด้วยภาพตัวอย่าง
-const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock", ตัดเครื่องสาขา: "cut", แจ้งปัญหาการใช้งานแอพ: "app" };
+const HOWTO: Record<string, HowTo> = { สอบถามราคา: "price", เช็คสินค้า: "stock", ตัดเครื่องสาขา: "cut", แจ้งปัญหาการใช้งานแอพ: "app", ขั้นตอนการล๊อคเครื่อง: "lock" };
 
-// หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่
-const HANDOFF: Record<string, HandoffReason> = {
-  ขั้นตอนการล๊อคเครื่อง: "not_in_faq",
-};
+// หัวข้อที่ต้องส่งเรื่องให้เจ้าหน้าที่ (ตอนนี้ไม่มี)
+const HANDOFF: Record<string, HandoffReason> = {};
 
 // ตัวอย่างวิธีถามราคา (ภาพจากร้าน) · เปลี่ยนภาพ = ใช้ชื่อไฟล์ใหม่ใน public/ (กัน LINE จำภาพเก่า)
-export type HowTo = "price" | "stock" | "cut" | "app";
+export type HowTo = "price" | "stock" | "cut" | "app" | "lock";
 // intro = ข้อความที่ส่งนำหน้าการ์ด (ไม่มี = ส่งการ์ดอย่างเดียว)
-const EXAMPLES: Record<HowTo, { files: string[]; alt: string; intro?: string }> = {
+// wide = ภาพแนวนอน 16:9 (ตัวเต็ม -N.jpg · ตัวย่อ 1024px ชื่อ -N-card.jpg เพราะการ์ดรับภาพไม่เกิน 1024px)
+const EXAMPLES: Record<HowTo, { files: string[]; alt: string; intro?: string; wide?: boolean }> = {
   price: {
     files: ["/ask-price-20261212-1.png", "/ask-price-20261212-2.png"],
     alt: "ตัวอย่างการสอบถามราคา: พิมพ์ ขอราคา ตามด้วยรุ่น หรือส่งรูปหลังกล่องแล้วพิมพ์ ราคาเท่าไหร่",
@@ -156,7 +154,15 @@ const EXAMPLES: Record<HowTo, { files: string[]; alt: string; intro?: string }> 
     alt: "ตัวอย่างแก้ปัญหาการใช้งานแอพ: อัพเดทแอพเป็นเวอร์ชั่นล่าสุด / ตั้งค่าแอพกรณีขึ้น 503 / กรณีขึ้นท่านยังไม่ได้ลงทะเบียน",
     intro: APP_INTRO,
   },
+  lock: {
+    files: ["/ask-lock-20261224-1.jpg", "/ask-lock-20261224-2.jpg", "/ask-lock-20261224-3.jpg"],
+    alt: "ขั้นตอนการล๊อคเครื่อง S Leasing MDM: ส่วนที่ 1 เตรียมเครื่อง Master / ส่วนที่ 2 ลงทะเบียนเครื่องใหม่ / สรุป 6 ภาพที่ต้องส่ง",
+    intro: LOCK_INTRO,
+    wide: true,
+  },
 };
+
+const cardPath = (path: string) => path.replace(/\.jpg$/, "-card.jpg");
 
 export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMessage => ({
   type: "flex",
@@ -165,12 +171,12 @@ export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMess
     type: "carousel",
     contents: EXAMPLES[kind].files.map((path, i): messagingApi.FlexBubble => ({
       type: "bubble",
-      size: "mega",
+      size: EXAMPLES[kind].wide ? "giga" : "mega",
       hero: {
         type: "image",
-        url: `${baseUrl}${path}`,
+        url: `${baseUrl}${EXAMPLES[kind].wide ? cardPath(path) : path}`,
         size: "full",
-        aspectRatio: "1:1",
+        aspectRatio: EXAMPLES[kind].wide ? "16:9" : "1:1",
         aspectMode: "cover",
         action: { type: "uri", label: "ดูภาพเต็ม", uri: `${baseUrl}${path}` },
       },
@@ -179,7 +185,7 @@ export const exampleCard = (kind: HowTo, baseUrl: string): messagingApi.FlexMess
         layout: "vertical",
         paddingAll: "8px",
         contents: [
-          { type: "text", text: `ตัวอย่าง ${i + 1}/${EXAMPLES[kind].files.length} · เลื่อนดู · แตะภาพเพื่อดูเต็ม`, size: "xs", color: "#888888", align: "center" },
+          { type: "text", text: `ตัวอย่าง ${i + 1}/${EXAMPLES[kind].files.length} · เลื่อนดู · แตะภาพเพื่อดูแบบชัดเต็มจอ`, size: "xs", color: "#888888", align: "center" },
         ],
       },
     })),
