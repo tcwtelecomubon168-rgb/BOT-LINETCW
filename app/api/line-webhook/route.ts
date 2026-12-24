@@ -62,6 +62,7 @@ import {
 } from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
+import { asksHubCode, HUB_CODE_NOTE, HUB_CODE_REPLY } from "@/lib/hub-code";
 import { asksTecnoInstallment, TECNO_TABLE_NOTE, tecnoTableCard } from "@/lib/tecno-installment";
 import { needsThaiReading, thaiReadings } from "@/lib/shop-reading";
 import { brandStockCards, ofBrand, parseBrandStock, splitShopBrand, type StockBrand } from "@/lib/brand-stock";
@@ -535,6 +536,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
 
   const shopPick = parseShopCodeReply(text, getHistory(userId));
   if (shopPick && (await replyShopCode(token, userId, text, shopPick))) return;
+
+  // ขอโค้ต S-Phone / S-Leasing → ส่งข้อความ HUB Master
+  if (asksHubCode(text)) {
+    console.log(JSON.stringify({ intent: "other", topic: "hub_code", by: "code" }));
+    await reply(token, userId, HUB_CODE_REPLY);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", HUB_CODE_NOTE);
+    return;
+  }
 
   // กดหัวข้อจากการ์ด "ลูกค้าต้องการสอบถามข้อมูลด้านไหนคะ" → ถามต่อ (แจ้งปัญหาแอพ → ส่งเรื่องให้เจ้าหน้าที่)
   const menuPick = menuFollowUp(text);
