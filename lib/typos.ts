@@ -42,6 +42,8 @@ const FIXES: [RegExp, string][] = [
 
   // ยี่ห้อภาษาอังกฤษ (ทั้งคำเท่านั้น)
   [/(?<![a-z])(?:iphon|ipone|iphonne|ifone|ipohne)(?![a-z])/gi, "iphone"],
+  // "ip" = iPhone ที่ร้านใช้เรียกย่อ: เฉพาะตามด้วยเลขรุ่น 10–19 ("ip15" "ip 17") · ไม่แตะ "ip68" (กันน้ำ) หรือคำอื่นที่มี ip
+  [/(?<![a-z0-9])ip(?=\s*1\d(?!\d))/gi, "iphone "],
   [/(?<![a-z])(?:samsun|sumsung|samsumg|samsong)(?![a-z])/gi, "samsung"],
   [/(?<![a-z])(?:opoo|oopo|opp0)(?![a-z])/gi, "oppo"],
   [/(?<![a-z])(?:vivio|viivo)(?![a-z])/gi, "vivo"],
