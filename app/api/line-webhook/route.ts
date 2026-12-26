@@ -62,6 +62,7 @@ import {
 } from "@/lib/commission";
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
+import { asksIdCardHelp, ID_CARD_HELP_NOTE, ID_CARD_HELP_PATH } from "@/lib/id-card-help";
 import { smallTalkReply } from "@/lib/small-talk";
 import { asksHubCode, HUB_CODE_NOTE, HUB_CODE_REPLY } from "@/lib/hub-code";
 import { asksTecnoInstallment, TECNO_TABLE_NOTE, tecnoTableCard } from "@/lib/tecno-installment";
@@ -544,6 +545,15 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     await reply(token, userId, HUB_CODE_REPLY);
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", HUB_CODE_NOTE);
+    return;
+  }
+
+  // ถามวิธีกรอกบัตรประชาชนที่ไม่มีวันหมดอายุ/ไม่มีวันเดือนเกิด → ส่งภาพวิธีกรอก
+  if (asksIdCardHelp(text)) {
+    console.log(JSON.stringify({ intent: "other", topic: "id_card_help", by: "code" }));
+    await reply(token, userId, "", `${baseUrl}${ID_CARD_HELP_PATH}`);
+    pushHistory(userId, "user", text);
+    pushHistory(userId, "admin", ID_CARD_HELP_NOTE);
     return;
   }
 
