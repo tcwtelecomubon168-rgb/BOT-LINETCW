@@ -63,6 +63,7 @@ import {
 import { imageStockReply, isImageStockAsk } from "@/lib/image-stock";
 import { isBareProduct } from "@/lib/bare-product";
 import { asksIdCardHelp, ID_CARD_HELP_NOTE, ID_CARD_HELP_PATH } from "@/lib/id-card-help";
+import { asksAboutScreen, FINANCE_ERROR_NOTE, FINANCE_ERROR_REPLY } from "@/lib/finance-error";
 import { smallTalkReply } from "@/lib/small-talk";
 import { asksHubCode, HUB_CODE_NOTE, HUB_CODE_REPLY } from "@/lib/hub-code";
 import { asksTecnoInstallment, TECNO_TABLE_NOTE, tecnoTableCard } from "@/lib/tecno-installment";
@@ -104,6 +105,8 @@ import { parseSerialText } from "@/lib/serial";
 import { chosenZone, needsZoneAsk, ZONE_ASK_REPLY, ZONE_BRANCHES } from "@/lib/kantharalak";
 import {
   imagePriceEnabled,
+  isSamsungFinanceError,
+  peekImages,
   isBareCashCut,
   isBarePriceAsk,
   readBoxLabel,
@@ -491,9 +494,9 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // รูป/สติกเกอร์/วิดีโอ/ไฟล์/เสียง/ตำแหน่ง → ไม่ตอบ ไม่แจ้ง
   if (ev.message.type !== "text") {
     if (ev.message.type === "image") notePhoto(userId); // ใช้กับแจ้งค้าง/ล็อคนาน
-    // รูป: จำแค่ messageId เผื่อมีคำว่า "ตัดสด" ตามมา (ต้องจำก่อน await ใด ๆ)
+    // รูป: จำแค่ messageId เผื่อมีข้อความถามตามมา (ต้องจำก่อน await ใด ๆ) · ไม่ดาวน์โหลด/ส่งให้ AI จนกว่าจะมีข้อความ
+    if (ev.message.type === "image") rememberImage(userId, ev.message.id);
     if (ev.message.type === "image" && imagePriceEnabled(userId)) {
-      rememberImage(userId, ev.message.id);
       takeCode(userId); // ส่งรูปใหม่ → ยกเลิกเลข IMEI/Serial ที่รออยู่
       // พิมพ์ "ตัดสด" ไว้ก่อนแล้ว → ตอบราคาจากรูปนี้เลย
       if (takeWaiting(userId)) {
@@ -555,6 +558,19 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
     pushHistory(userId, "user", text);
     pushHistory(userId, "admin", ID_CARD_HELP_NOTE);
     return;
+  }
+
+  // ส่งภาพหน้าจอสมัครสินเชื่อ Samsung Finance+ ที่ขึ้น "มีบางอย่างผิดพลาด" แล้วพิมพ์ถามตาม → ตอบข้อความที่ร้านกำหนด
+  if (asksAboutScreen(text)) {
+    const shots = peekImages(userId);
+    if (shots.length && (await isSamsungFinanceError(shots))) {
+      takeImages(userId);
+      console.log(JSON.stringify({ intent: "other", topic: "finance_error_screen", by: "code" }));
+      await reply(token, userId, FINANCE_ERROR_REPLY);
+      pushHistory(userId, "user", text);
+      pushHistory(userId, "admin", FINANCE_ERROR_NOTE);
+      return;
+    }
   }
 
   // คำถามเล่น ๆ ที่ร้านกำหนดคำตอบไว้ (เช่น "จริงมั๊ยเนี่ย" → "จริงสิ")
