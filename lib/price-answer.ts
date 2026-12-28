@@ -205,7 +205,17 @@ export function priceAnswer(
     }
     if (!rows) return MODEL_ASK_REPLY;
   }
-  if (!rows) return undefined;
+  // ชื่อรุ่นมีในชีทแต่ไม่มีสเปคที่ลูกค้าถาม (เช่น "tab a11 4/64" ที่มีแค่ 8/128) → โชว์สเปคที่มีจริงให้เลือก ห้ามให้ AI เดาสเปคใกล้เคียง
+  let specMissed = false;
+  if (!rows) {
+    const noSpec = text
+      .replace(/\d{1,2}\s*[/+]\s*\d{2,4}\s*(?:gb|g)?/gi, " ")
+      .replace(/(?:ram|rom|แรม|รอม)\s*\d{1,4}\s*(?:gb|g)?/gi, " ")
+      .replace(/\d{2,4}\s*(?:gb|g)(?![a-z])/gi, " ");
+    if (noSpec !== text) rows = findAskedRows(price, noSpec);
+    if (!rows) return undefined;
+    specMissed = true;
+  }
   const cashOnly = (CASH.test(text) || replyingCash) && !wantsRetail; // ใช้กับคำถามเลือกสเปคเท่านั้น
-  return rows.length === 1 ? priceLine(rows[0]) : specQuestion(rows, cashOnly);
+  return rows.length === 1 && !specMissed ? priceLine(rows[0]) : specQuestion(rows, cashOnly);
 }
