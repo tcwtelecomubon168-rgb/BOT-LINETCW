@@ -2,6 +2,7 @@
 // ส่งสลิปค่าคอมหลายใบ: อัปโหลด → AI อ่านรหัส F-/ชื่อร้าน/ยอดจากหัวสลิป → จับคู่ร้าน → พนักงานตรวจแล้วติ๊กส่ง
 import { useRef, useState } from 'react';
 import type { CrmAdminRow } from '@/lib/crm';
+import StoredSlips from './StoredSlips';
 
 // ย่อรูปสลิปเป็น JPEG ไม่เกิน ~900KB (LINE รับรูปตัวอย่างได้ไม่เกิน 1MB)
 async function shrink(file: File): Promise<Blob> {
@@ -40,6 +41,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [stored, setStored] = useState(0); // เปลี่ยนค่า = โหลดรายการร้านที่เก็บสลิปไว้ใหม่
   const [mode, setMode] = useState<'push' | 'store'>('store'); // store = เก็บไว้ให้ร้านกดขอเอง (ไม่เสียโควต้า push)
   const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -112,6 +114,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
       }
     }
     setBusy(false);
+    setStored(k => k + 1);
     setMsg(`${mode === 'store' ? 'เก็บสำเร็จ' : 'ส่งสำเร็จ'} ${ok} ใบ${fail ? ` · ไม่สำเร็จ ${fail} ใบ (ดูสถานะในตาราง)` : ''}`);
   }
 
@@ -121,6 +124,8 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
   }
 
   return (
+    <>
+    <StoredSlips list={list} refreshKey={stored} onAuth={onAuth} />
     <div className="box">
       <h3>ส่งสลิปค่าคอมหลายใบ</h3>
       <div className="sm muted" style={{ marginBottom: 8 }}>
@@ -183,5 +188,6 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
         </>
       )}
     </div>
+    </>
   );
 }

@@ -39,6 +39,7 @@ export async function POST(req: Request) {
 
     const form = await req.formData();
     const id = String(form.get('id') || '').slice(0, 20);
+    if (id && !/^[A-Za-z0-9_-]+$/.test(id)) return NextResponse.json({ ok: false, error: 'รหัสสมาชิกไม่ถูกต้อง' }, { status: 400 });
     const file = form.get('file');
     const storeOnly = form.get('mode') === 'store'; // เก็บไว้ให้ร้านกดขอเอง ไม่ push (ไม่เสียโควต้า)
     if (!lineToken && !storeOnly) {
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
 
 
     const userId = await adminLineUserId(id); // ไม่ผูก LINE → error ก่อนอัปโหลดรูป
-    const blob = await put(`${slipDir(userId)}slip.${ext}`, buf, {
+    const blob = await put(`${slipDir(userId)}${id}/slip.${ext}`, buf, {
       access: 'public',
       addRandomSuffix: true,
       contentType: ext === 'jpg' ? 'image/jpeg' : 'image/png',
