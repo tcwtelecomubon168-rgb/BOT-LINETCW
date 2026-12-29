@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { CrmAdminRow } from '@/lib/crm';
 
 // ย่อรูปสลิปเป็น JPEG ไม่เกิน ~900KB (LINE รับรูปตัวอย่างได้ไม่เกิน 1MB)
-export async function shrink(file: File): Promise<Blob> {
+async function shrink(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   let scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   for (let i = 0; i < 6; i++) {
@@ -37,7 +37,6 @@ type Row = {
 const n = (v: number) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 
 export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAuth: () => void }) {
-  const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -119,11 +118,9 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
     setRows([]); setMsg('');
   }
 
-  if (!open) return <button className="ghost" style={{ marginBottom: 10 }} onClick={() => setOpen(true)}>📨 ส่งสลิปค่าคอมหลายใบ</button>;
-
   return (
     <div className="box">
-      <div className="row"><h3>ส่งสลิปค่าคอมหลายใบ</h3><button className="ghost" onClick={() => setOpen(false)}>ปิด</button></div>
+      <h3>ส่งสลิปค่าคอมหลายใบ</h3>
       <div className="sm muted" style={{ marginBottom: 8 }}>
         เลือกรูปสลิปหลายใบ ระบบอ่านรหัส F- ชื่อร้าน และยอดจากหัวสลิป แล้วจับคู่ร้านให้ · ใบที่ไม่แน่ใจต้องเลือกร้านเอง และจะไม่ถูกติ๊กส่งให้อัตโนมัติ
       </div>
