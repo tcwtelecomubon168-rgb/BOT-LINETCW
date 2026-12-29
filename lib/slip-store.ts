@@ -3,7 +3,7 @@
 import { createHash } from 'crypto';
 import { list } from '@vercel/blob';
 
-export const SLIP_KEEP_DAYS = 45; // ร้านขอดูย้อนหลังได้ในช่วงนี้ แล้วรูปจะถูกลบ
+export const SLIP_KEEP_DAYS = 3; // ร้านขอดูได้ในช่วงนี้ แล้วรูปจะถูกลบ
 export const SLIP_PREFIX = 'slips/';
 
 export const slipKey = (lineUserId: string) => createHash('sha256').update(lineUserId).digest('hex').slice(0, 24);
