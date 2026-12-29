@@ -116,6 +116,7 @@ import {
   waitForImage,
 } from "@/lib/image-price";
 import { queryTokens } from "@/lib/match";
+import { latestSlipUrl } from "@/lib/slip-store";
 
 type WebhookEvent = webhook.Event;
 
@@ -133,6 +134,10 @@ function shouldNotify(key: string, windowMs: number): boolean {
   recent.set(key, now);
   return true;
 }
+
+const SLIP_ASK_TEXT = "ขอสลิปค่าคอม";
+// ร้านพิมพ์/กดปุ่มขอสลิปค่าคอม (ต้องมีคำว่า "สลิป" และ "ค่าคอม" เพื่อไม่ชนกับสลิปโอนเงินทั่วไป)
+const asksSlip = (t: string) => t.replace(/\s/g, "").length <= 30 && /สลิป/.test(t) && /ค่าคอม/.test(t);
 
 async function reply(
   replyToken: string,
@@ -159,6 +164,12 @@ async function reply(
     messages.push({ type: "image", originalContentUrl: imageUrl, previewImageUrl: imageUrl });
   }
   if (card) messages.push(card);
+  // ร้านที่แอดมินเคยส่งสลิปค่าคอมให้ → แนบปุ่ม "ขอสลิปค่าคอม" ใต้ข้อความสุดท้าย (กดแล้วส่งข้อความนั้นแทนร้าน)
+  if (messages.length && (await latestSlipUrl(userId).catch(() => undefined))) {
+    Object.assign(messages[messages.length - 1], {
+      quickReply: { items: [{ type: "action", action: { type: "message", label: "🧾 ขอสลิปค่าคอม", text: SLIP_ASK_TEXT } }] },
+    });
+  }
   try {
     await lineClient.replyMessage({ replyToken, messages });
   } catch (e) {
@@ -515,6 +526,16 @@ async function handleEvent(ev: WebhookEvent, baseUrl: string) {
   // รับคำ/ขอบคุณ/ทักทายล้วน ๆ เช่น "คะ" "ค่ะ" → ไม่ตอบ ไม่ถามเมนู (ไม่ผ่าน AI)
   if (isAcknowledgement(text)) {
     console.log(JSON.stringify({ intent: "other", topic: "acknowledgement", by: "code" }));
+    pushHistory(userId, "user", text);
+    return;
+  }
+
+  // ร้านขอสลิปค่าคอมล่าสุด → บอทส่งรูปของร้านนั้นเอง (ผูกกับ userId ที่ทักมา ไม่ส่งของร้านอื่น) · ตอบด้วย reply ไม่เสียโควต้า push
+  if (asksSlip(text)) {
+    const url = await latestSlipUrl(userId).catch(() => undefined);
+    console.log(JSON.stringify({ intent: "other", topic: "commission_slip", found: !!url, by: "code" }));
+    if (url) await reply(token, userId, "", url);
+    else await reply(token, userId, "ยังไม่พบสลิปค่าคอมของร้านนี้ในระบบค่ะ หากต้องการ รอเจ้าหน้าที่ส่งให้นะคะ");
     pushHistory(userId, "user", text);
     return;
   }

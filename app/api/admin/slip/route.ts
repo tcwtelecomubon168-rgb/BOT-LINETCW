@@ -1,25 +1,25 @@
 // ส่งสลิปให้ร้านตัวแทนทาง LINE — เฉพาะแอดมินที่ล็อกอิน (ADMIN_PASSWORD)
-// รูปเก็บชั่วคราวใน Vercel Blob (ลิงก์สุ่มเดาไม่ได้) แล้วลบรูปที่เก่ากว่า KEEP_DAYS วันทุกครั้งที่ส่ง
+// รูปเก็บชั่วคราวใน Vercel Blob (ลิงก์สุ่มเดาไม่ได้) เก็บใต้โฟลเดอร์ hash ของ userId เพื่อให้บอทส่งสลิปล่าสุดให้ร้านเมื่อกดขอ · ลบรูปที่เก่ากว่า SLIP_KEEP_DAYS วันทุกครั้งที่ส่ง
 // ENV: BLOB_READ_WRITE_TOKEN (ตั้งอัตโนมัติเมื่อสร้าง Blob store ใน Vercel), LINE_CHANNEL_ACCESS_TOKEN, CRM_API_URL/KEY
 // ไม่บันทึก userId/ชื่อร้าน/รูป ลง log
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { del, list, put } from '@vercel/blob';
 import { adminLineUserId } from '@/lib/crm';
+import { SLIP_KEEP_DAYS, SLIP_PREFIX, slipDir, resetSlipCache } from '@/lib/slip-store';
 import { ADMIN_COOKIE, verifyToken } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_BYTES = 1_000_000; // LINE: รูปตัวอย่างต้องไม่เกิน 1MB (ใช้ไฟล์เดียวกันทั้งรูปจริงและตัวอย่าง)
-const KEEP_DAYS = 7; // ลูกค้าเปิดดูย้อนหลังได้ในช่วงนี้ แล้วรูปจะถูกลบ
 
 const isJpeg = (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 const isPng = (b: Buffer) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
 
 async function cleanOld() {
   try {
-    const cutoff = Date.now() - KEEP_DAYS * 86_400_000;
-    const { blobs } = await list({ prefix: 'slips/', limit: 1000 });
+    const cutoff = Date.now() - SLIP_KEEP_DAYS * 86_400_000;
+    const { blobs } = await list({ prefix: SLIP_PREFIX, limit: 1000 });
     const old = blobs.filter(b => b.uploadedAt.getTime() < cutoff).map(b => b.url);
     if (old.length) await del(old);
   } catch {
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
 
 
     const userId = await adminLineUserId(id); // ไม่ผูก LINE → error ก่อนอัปโหลดรูป
-    const blob = await put(`slips/slip.${ext}`, buf, {
+    const blob = await put(`${slipDir(userId)}slip.${ext}`, buf, {
       access: 'public',
       addRandomSuffix: true,
       contentType: ext === 'jpg' ? 'image/jpeg' : 'image/png',
@@ -69,6 +69,7 @@ export async function POST(req: Request) {
       await del(blob.url).catch(() => undefined);
       return NextResponse.json({ ok: false, error: `ส่ง LINE ไม่สำเร็จ (${res.status})` }, { status: 502 });
     }
+    resetSlipCache();
     await cleanOld();
     return NextResponse.json({ ok: true });
   } catch (e) {
