@@ -136,14 +136,18 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
           <img src={r.url} alt="สลิป" style={{ width: 64, height: 96, objectFit: 'cover', objectPosition: 'top', borderRadius: 8, flex: 'none' }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             {r.state === 'reading' && <div className="muted sm">กำลังอ่านสลิป…</div>}
-            {r.state === 'unread' && <div className="warn sm">อ่านหัวสลิปไม่ได้ (ไม่ใช่สลิปค่าคอม หรือรูปไม่ชัด)</div>}
+            {r.state === 'unread' && <div className="warn sm">อ่านหัวสลิปไม่ได้ — เลือกร้านเอง (ตรวจรูปให้ตรงกับร้านก่อนส่ง)</div>}
             {r.state === 'error' && <div className="warn sm">{r.err}</div>}
-            {r.state === 'ready' && (
+            {(r.state === 'ready' || r.state === 'unread') && (
               <>
-                <div className="sm"><b>{r.code}</b> {r.shop} · <b>{r.amount ? `${n(r.amount)} บาท` : 'อ่านยอดไม่ได้'}</b>{r.period ? ` · ${r.period}` : ''}</div>
-                <div className="sm" style={{ color: r.match === 'sure' ? '#1f8a5b' : r.match === 'unsure' ? '#b7791f' : '#c0392b' }}>
-                  {r.match === 'sure' ? '✅ ตรงกับร้านใน CRM' : r.match === 'unsure' ? '⚠️ ไม่แน่ใจ — เลือกร้านเอง' : '❓ ไม่พบร้านที่ตรง — เลือกร้านเอง'}
-                </div>
+                {r.state === 'ready' && (
+                  <>
+                    <div className="sm"><b>{r.code}</b> {r.shop} · <b>{r.amount ? `${n(r.amount)} บาท` : 'อ่านยอดไม่ได้'}</b>{r.period ? ` · ${r.period}` : ''}</div>
+                    <div className="sm" style={{ color: r.match === 'sure' ? '#1f8a5b' : r.match === 'unsure' ? '#b7791f' : '#c0392b' }}>
+                      {r.match === 'sure' ? '✅ ตรงกับร้านใน CRM' : r.match === 'unsure' ? '⚠️ ไม่แน่ใจ — เลือกร้านเอง' : '❓ ไม่พบร้านที่ตรง — เลือกร้านเอง'}
+                    </div>
+                  </>
+                )}
                 <select
                   value={r.chosen}
                   disabled={r.send === 'sent'}
