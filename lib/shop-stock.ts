@@ -100,6 +100,17 @@ export function shopStockMessages(result: ShopStock): string[] {
     const list = result.shops.map((s) => `- ${s}`).join("\n");
     return [`พบหลายร้านค่ะ รบกวนพิมพ์ ขอสต๊อก ตามด้วยชื่อร้านตามนี้นะคะ\n${list}`];
   }
+  // ร้านที่อยู่ในชีทแต่ไม่มีสินค้า → แจ้งว่าไม่มีสินค้าวางหน้าร้าน และสต๊อก 0 เครื่อง
+  if (!result.items.length) {
+    return [
+      [
+        `สต๊อกร้าน ${result.shop}`,
+        ...(result.code ? [`รหัสร้าน F-${result.code}`] : []),
+        "ไม่มีสินค้าวางหน้าร้าน",
+        "จำนวนสต๊อก 0 เครื่อง",
+      ].join("\n"),
+    ];
+  }
   const total = result.items.reduce((n, [, q]) => n + q, 0);
   const lines = [
     `สต๊อกร้าน ${result.shop}`,
