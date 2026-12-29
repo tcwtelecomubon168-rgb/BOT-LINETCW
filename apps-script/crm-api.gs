@@ -294,6 +294,8 @@ function doPost(e) {
     if (b.action === 'register') return out_(register_(b));
     if (b.action === 'adminList') return out_(adminList_());
     if (b.action === 'adminMember') return out_(adminMember_(trim_(b.id)));
+    if (b.action === 'adminWhIndex') return out_(adminWhIndex_());
+    if (b.action === 'adminLine') return out_(adminLine_(trim_(b.id)));
     return out_({ ok: false, error: 'bad request' });
   } catch (err) {
     return out_({ ok: false, error: 'ระบบสมาชิกขัดข้อง กรุณาลองใหม่อีกครั้ง' });
@@ -370,6 +372,27 @@ function adminMember_(id) {
   if (!m) return { ok: false, error: 'ไม่พบร้านนี้' };
   const card = build_(m);
   return { ok: true, member: card, info: { store: m.store, owner: (m.first + ' ' + m.last).trim(), phoneFull: m.phone, wh: m.wh, linked: !!m.line } };
+}
+
+// ดัชนีร้าน (รหัสสมาชิก ชื่อร้าน คลัง F- สถานะผูก LINE) ไว้จับคู่สลิปค่าคอม · ไม่มีชื่อเจ้าของ/เบอร์/LINE userId
+function adminWhIndex_() {
+  GRID_CACHE = {};
+  try {
+    const list = memberRows_().rows.filter(function (m) { return m.id; }).map(function (m) {
+      return { id: m.id, store: m.store, wh: m.wh, linked: !!m.line };
+    });
+    return { ok: true, index: list };
+  } finally {
+    GRID_CACHE = null;
+  }
+}
+
+// LINE userId ของร้าน (ใช้ฝั่งเซิร์ฟเวอร์เว็บบอทเท่านั้น เพื่อส่งสลิป · ไม่ส่งไปเบราว์เซอร์)
+function adminLine_(id) {
+  const m = memberRows_().rows.filter(function (x) { return x.id && x.id === id; })[0];
+  if (!m) return { ok: false, error: 'ไม่พบร้านนี้' };
+  if (!m.line) return { ok: false, error: 'ร้านนี้ยังไม่ผูก LINE' };
+  return { ok: true, userId: m.line };
 }
 
 function settings_() {

@@ -1,6 +1,7 @@
 'use client';
 // หน้าแอดมิน: เลือกร้านเพื่อดูแต้ม (ดูอย่างเดียว) · เข้าด้วย ADMIN_PASSWORD
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import SlipBatch, { shrink } from './SlipBatch';
 import CampaignLine from "@/app/_components/CampaignLine";
 import { TierPano, PANO_CSS } from "@/app/_components/HalongPano";
 import type { CrmAdminInfo, CrmAdminRow, CrmMember } from '@/lib/crm';
@@ -27,6 +28,9 @@ export default function AdminCrm() {
   const [list, setList] = useState<CrmAdminRow[]>([]);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<{ member: CrmMember; info: CrmAdminInfo } | null>(null);
+  const [slip, setSlip] = useState<{ blob: Blob; url: string } | null>(null);
+  const [slipMsg, setSlipMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   async function load() {
     setBusy(true);
@@ -62,7 +66,47 @@ export default function AdminCrm() {
     if (r.status === 401) { setAuthed(false); return; }
     if (!r.ok || !r.member || !r.info) { setErr(r.error || 'เปิดไม่สำเร็จ'); return; }
     setSel({ member: r.member, info: r.info });
+    clearSlip(); setSlipMsg(null);
     window.scrollTo(0, 0);
+  }
+
+  function clearSlip() {
+    if (slip) URL.revokeObjectURL(slip.url);
+    setSlip(null);
+    if (fileRef.current) fileRef.current.value = '';
+  }
+
+  async function pickSlip(f: File | undefined) {
+    setSlipMsg(null);
+    clearSlip();
+    if (!f) return;
+    try {
+      const blob = await shrink(f);
+      setSlip({ blob, url: URL.createObjectURL(blob) });
+    } catch (e) {
+      setSlipMsg({ ok: false, text: e instanceof Error ? e.message : 'อ่านรูปไม่สำเร็จ' });
+    }
+  }
+
+  async function sendSlip() {
+    if (!sel || !slip) return;
+    if (!window.confirm(`ส่งสลิปนี้ให้ร้าน "${sel.info.store || sel.member.name}" ทาง LINE ใช่ไหม?`)) return;
+    setBusy(true); setSlipMsg(null);
+    const fd = new FormData();
+    fd.append('id', sel.member.id);
+    fd.append('file', slip.blob, 'slip.jpg');
+    try {
+      const res = await fetch('/api/admin/slip', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (res.status === 401) { setAuthed(false); return; }
+      if (!data.ok) { setSlipMsg({ ok: false, text: data.error || 'ส่งไม่สำเร็จ' }); return; }
+      setSlipMsg({ ok: true, text: 'ส่งสลิปให้ร้านแล้ว' });
+      clearSlip();
+    } catch {
+      setSlipMsg({ ok: false, text: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const shown = useMemo(() => {
@@ -91,6 +135,7 @@ export default function AdminCrm() {
 
       {authed && !sel && (
         <>
+          <SlipBatch list={list} onAuth={() => setAuthed(false)} />
           <input value={q} placeholder="ค้นหาชื่อร้าน / เจ้าของ / เบอร์ / รหัสสมาชิก" onChange={e => setQ(e.target.value)} />
           {err && <div className="err">{err}</div>}
           <div className="muted sm" style={{ margin: '8px 0' }}>{busy ? 'กำลังโหลด…' : `${shown.length} ร้าน`}</div>
@@ -111,7 +156,7 @@ export default function AdminCrm() {
 
       {authed && sel && m && (
         <>
-          <button className="ghost" style={{ marginBottom: 10 }} onClick={() => setSel(null)}>← กลับไปเลือกร้าน</button>
+          <button className="ghost" style={{ marginBottom: 10 }} onClick={() => { setSel(null); clearSlip(); setSlipMsg(null); }}>← กลับไปเลือกร้าน</button>
           {err && <div className="err">{err}</div>}
           <div className="card" style={{ background: TIER_BG[m.tier] || TIER_BG.Silver }}>
             <TierPano tier={m.tier} />
@@ -126,6 +171,20 @@ export default function AdminCrm() {
             <div><b>คลัง F- ที่ผูก:</b> {sel.info.wh.length ? sel.info.wh.join(', ') : <span className="warn">ยังไม่ผูก (แต้มเป็น 0)</span>}</div>
             <CampaignLine c={m.campaign} />
             {m.nextTier && <div><b>ระดับถัดไป:</b> {m.nextTier.name} อีก {n(m.nextTier.need)} แต้ม</div>}
+          </div>
+          <div className="box">
+            <h3>ส่งสลิปให้ร้านนี้ทาง LINE</h3>
+            {!sel.info.linked ? (
+              <div className="muted sm">ร้านนี้ยังไม่ผูก LINE จึงส่งสลิปไม่ได้</div>
+            ) : (
+              <>
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png" onChange={e => pickSlip(e.target.files?.[0])} />
+                {slip && <img src={slip.url} alt="ตัวอย่างสลิป" style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 12, display: 'block', margin: '8px auto' }} />}
+                {slip && <button disabled={busy} onClick={sendSlip}>{busy ? 'กำลังส่ง…' : 'ส่งสลิปให้ร้านนี้'}</button>}
+                {slipMsg && <div className={slipMsg.ok ? 'ok' : 'err'}>{slipMsg.text}</div>}
+                <div className="sm muted">ตรวจชื่อร้านและรูปให้ถูกต้องก่อนกดส่ง · รูปจะถูกลบจากระบบภายใน 7 วัน</div>
+              </>
+            )}
           </div>
           {!!m.rewards?.length && (
             <div className="box">

@@ -33,7 +33,7 @@ export type CrmAdminInfo = { store: string; owner: string; phoneFull: string; wh
 
 type CrmResult = {
   ok: boolean; error?: string; status?: string; member?: CrmMember | null;
-  members?: CrmAdminRow[]; info?: CrmAdminInfo;
+  members?: CrmAdminRow[]; info?: CrmAdminInfo; userId?: string; index?: { id: string; store: string; wh: string[]; linked: boolean }[];
 };
 
 async function callCrm(body: Record<string, unknown>): Promise<CrmResult> {
@@ -92,4 +92,21 @@ export async function adminGetMember(id: string): Promise<{ member: CrmMember; i
   const r = await callCrm({ action: 'adminMember', id });
   if (!r.ok || !r.member || !r.info) throw new Error(r.error || 'ไม่พบร้านนี้');
   return { member: r.member, info: r.info };
+}
+
+// LINE userId ของร้าน (ฝั่ง server เท่านั้น ห้ามส่งกลับเบราว์เซอร์/ห้ามบันทึกลง log)
+export async function adminLineUserId(id: string): Promise<string> {
+  const r = await callCrm({ action: 'adminLine', id });
+  if (!r.ok || !r.userId) throw new Error(r.error || 'ร้านนี้ยังไม่ผูก LINE');
+  return r.userId;
+}
+
+// ดัชนีร้านสำหรับจับคู่สลิป (ไม่มีข้อมูลส่วนตัว) · เก็บแคช 60 วินาทีให้เรียกหลายใบติดกันได้เร็ว
+let whCache: { at: number; rows: NonNullable<CrmResult['index']> } | null = null;
+export async function adminWhIndex() {
+  if (whCache && Date.now() - whCache.at < 60_000) return whCache.rows;
+  const r = await callCrm({ action: 'adminWhIndex' });
+  if (!r.ok || !r.index) throw new Error(r.error || 'CRM error');
+  whCache = { at: Date.now(), rows: r.index };
+  return r.index;
 }
