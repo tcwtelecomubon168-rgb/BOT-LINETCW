@@ -33,8 +33,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
     }
     const lineToken = process.env.LINE_CHANNEL_ACCESS_TOKEN;
-    if (!lineToken || !process.env.BLOB_READ_WRITE_TOKEN) {
-      return NextResponse.json({ ok: false, error: 'ยังไม่ได้ตั้งค่า Blob / LINE token' }, { status: 500 });
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      return NextResponse.json({ ok: false, error: 'ยังไม่พบ BLOB_READ_WRITE_TOKEN — เชื่อม Blob store กับโปรเจกต์ (ติ๊ก Add a read-write token) แล้ว Redeploy' }, { status: 500 });
+    }
+    if (!lineToken) {
+      return NextResponse.json({ ok: false, error: 'ยังไม่พบ LINE_CHANNEL_ACCESS_TOKEN' }, { status: 500 });
     }
 
     const form = await req.formData();
