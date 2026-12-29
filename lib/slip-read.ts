@@ -44,9 +44,11 @@ export async function readSlipHeader(data: Buffer, mimeType: 'image/jpeg' | 'ima
     if (response.candidates?.[0]?.finishReason !== 'STOP') return undefined;
     const j = JSON.parse(response.text ?? '') as Record<string, unknown>;
     const code = clean(j.code, 20);
-    if (!/^F-/i.test(code)) return undefined;
+    const shop = clean(j.shop, 80);
+    // หัวสลิปบางใบไม่มีรหัส F- : ยอมรับถ้าอ่านชื่อร้านได้ (จะจับคู่ด้วยชื่ออย่างเดียวและขึ้นเป็น "ไม่แน่ใจ")
+    if (!/^F-/i.test(code) && !shop) return undefined;
     const amount = Number(j.amount);
-    return { code, shop: clean(j.shop, 80), period: clean(j.period, 30), amount: amount > 0 && amount < 10_000_000 ? amount : undefined };
+    return { code: /^F-/i.test(code) ? code : '', shop, period: clean(j.period, 30), amount: amount > 0 && amount < 10_000_000 ? amount : undefined };
   } catch {
     return undefined;
   }
