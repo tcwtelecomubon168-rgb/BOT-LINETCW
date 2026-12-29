@@ -40,6 +40,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [mode, setMode] = useState<'push' | 'store'>('store'); // store = เก็บไว้ให้ร้านกดขอเอง (ไม่เสียโควต้า push)
   const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
 
@@ -89,7 +90,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
   async function sendAll() {
     if (!toSend.length) return;
     const shops = new Set(toSend.map(r => r.chosen));
-    if (!window.confirm(`ส่งสลิป ${toSend.length} ใบ ให้ ${shops.size} ร้าน ทาง LINE ใช่ไหม?\n(ส่งแล้วเรียกคืนไม่ได้ ตรวจชื่อร้านในตารางอีกครั้ง)`)) return;
+    if (!window.confirm(`${mode === 'store' ? 'เก็บสลิป' : 'ส่งสลิป'} ${toSend.length} ใบ ของ ${shops.size} ร้าน ${mode === 'store' ? 'ไว้ให้ร้านกดขอเอง (ยังไม่ส่ง LINE)' : 'ทาง LINE ทันที'} ใช่ไหม?\n(ตรวจชื่อร้านในตารางอีกครั้ง)`)) return;
     setBusy(true); setMsg('');
     let ok = 0, fail = 0;
     for (const r of toSend) {
@@ -97,6 +98,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
       try {
         const fd = new FormData();
         fd.append('id', r.chosen);
+        fd.append('mode', mode);
         fd.append('file', r.blob, 'slip.jpg');
         if (r.period) fd.append('period', r.period);
         if (r.amount) fd.append('amount', String(r.amount));
@@ -110,7 +112,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
       }
     }
     setBusy(false);
-    setMsg(`ส่งสำเร็จ ${ok} ใบ${fail ? ` · ไม่สำเร็จ ${fail} ใบ (ดูสถานะในตาราง)` : ''}`);
+    setMsg(`${mode === 'store' ? 'เก็บสำเร็จ' : 'ส่งสำเร็จ'} ${ok} ใบ${fail ? ` · ไม่สำเร็จ ${fail} ใบ (ดูสถานะในตาราง)` : ''}`);
   }
 
   function clearAll() {
@@ -123,6 +125,10 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
       <h3>ส่งสลิปค่าคอมหลายใบ</h3>
       <div className="sm muted" style={{ marginBottom: 8 }}>
         เลือกรูปสลิปหลายใบ ระบบอ่านรหัส F- ชื่อร้าน และยอดจากหัวสลิป แล้วจับคู่ร้านให้ · ใบที่ไม่แน่ใจต้องเลือกร้านเอง และจะไม่ถูกติ๊กส่งให้อัตโนมัติ
+      </div>
+      <div className="sm" style={{ marginBottom: 8 }}>
+        <label style={{ display: 'block' }}><input type="radio" style={{ width: 'auto', margin: '0 6px 0 0' }} checked={mode === 'store'} onChange={() => setMode('store')} />เก็บไว้ให้ร้านกดขอเอง (ไม่ส่ง LINE · ไม่เสียโควต้า)</label>
+        <label style={{ display: 'block' }}><input type="radio" style={{ width: 'auto', margin: '0 6px 0 0' }} checked={mode === 'push'} onChange={() => setMode('push')} />ส่งให้ร้านทาง LINE ทันที</label>
       </div>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png" multiple onChange={e => pick(e.target.files)} />
       {rows.map(r => (
@@ -160,7 +166,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
               </>
             )}
             {r.send === 'sending' && <div className="sm muted">กำลังส่ง…</div>}
-            {r.send === 'sent' && <div className="ok sm">ส่งแล้ว ✅</div>}
+            {r.send === 'sent' && <div className="ok sm">{mode === 'store' ? 'เก็บไว้ให้ร้านแล้ว ✅' : 'ส่งแล้ว ✅'}</div>}
             {r.send === 'error' && <div className="err sm">{r.err}</div>}
           </div>
         </div>
@@ -168,7 +174,7 @@ export default function SlipBatch({ list, onAuth }: { list: CrmAdminRow[]; onAut
       {msg && <div className="ok">{msg}</div>}
       {rows.length > 0 && (
         <>
-          <button disabled={busy || !toSend.length} onClick={sendAll}>{busy ? 'กำลังส่ง…' : `ส่งที่ติ๊กไว้ (${toSend.length} ใบ)`}</button>
+          <button disabled={busy || !toSend.length} onClick={sendAll}>{busy ? 'กำลังทำงาน…' : `${mode === 'store' ? 'เก็บที่ติ๊กไว้' : 'ส่งที่ติ๊กไว้'} (${toSend.length} ใบ)`}</button>
           <button className="ghost" style={{ marginTop: 8 }} disabled={busy} onClick={clearAll}>ล้างรายการ</button>
         </>
       )}

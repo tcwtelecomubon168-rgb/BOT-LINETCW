@@ -36,13 +36,14 @@ export async function POST(req: Request) {
     if (!process.env.BLOB_READ_WRITE_TOKEN) {
       return NextResponse.json({ ok: false, error: 'ยังไม่พบ BLOB_READ_WRITE_TOKEN — เชื่อม Blob store กับโปรเจกต์ (ติ๊ก Add a read-write token) แล้ว Redeploy' }, { status: 500 });
     }
-    if (!lineToken) {
-      return NextResponse.json({ ok: false, error: 'ยังไม่พบ LINE_CHANNEL_ACCESS_TOKEN' }, { status: 500 });
-    }
 
     const form = await req.formData();
     const id = String(form.get('id') || '').slice(0, 20);
     const file = form.get('file');
+    const storeOnly = form.get('mode') === 'store'; // เก็บไว้ให้ร้านกดขอเอง ไม่ push (ไม่เสียโควต้า)
+    if (!lineToken && !storeOnly) {
+      return NextResponse.json({ ok: false, error: 'ยังไม่พบ LINE_CHANNEL_ACCESS_TOKEN' }, { status: 500 });
+    }
     if (!id || !(file instanceof File)) return NextResponse.json({ ok: false, error: 'ข้อมูลไม่ครบ' }, { status: 400 });
     if (file.size > MAX_BYTES) return NextResponse.json({ ok: false, error: 'รูปใหญ่เกิน 1MB' }, { status: 400 });
     const buf = Buffer.from(await file.arrayBuffer());
@@ -56,6 +57,12 @@ export async function POST(req: Request) {
       addRandomSuffix: true,
       contentType: ext === 'jpg' ? 'image/jpeg' : 'image/png',
     });
+
+    if (storeOnly) {
+      resetSlipCache();
+      await cleanOld();
+      return NextResponse.json({ ok: true, stored: true });
+    }
 
     const res = await fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST',
