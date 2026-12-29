@@ -49,13 +49,6 @@ export async function POST(req: Request) {
     const ext = isJpeg(buf) ? 'jpg' : isPng(buf) ? 'png' : '';
     if (!ext) return NextResponse.json({ ok: false, error: 'ใช้ได้เฉพาะรูป JPG หรือ PNG' }, { status: 400 });
 
-    // ข้อความใต้รูป (ไม่บังคับ): ช่วงค่าคอมและยอดที่อ่านจากสลิป ตรวจรูปแบบก่อนใช้
-    const period = String(form.get('period') || '').trim();
-    const amount = Number(form.get('amount'));
-    const caption =
-      /^[0-9ก-๙a-zA-Z .\-–/]{3,30}$/.test(period) && amount > 0 && amount < 10_000_000
-        ? `ค่าคอม ${period} ยอด ${amount.toLocaleString('th-TH', { maximumFractionDigits: 2 })} บาท`
-        : '';
 
     const userId = await adminLineUserId(id); // ไม่ผูก LINE → error ก่อนอัปโหลดรูป
     const blob = await put(`slips/slip.${ext}`, buf, {
@@ -69,10 +62,7 @@ export async function POST(req: Request) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lineToken}` },
       body: JSON.stringify({
         to: userId,
-        messages: [
-          { type: 'image', originalContentUrl: blob.url, previewImageUrl: blob.url },
-          ...(caption ? [{ type: 'text', text: caption }] : []),
-        ],
+        messages: [{ type: 'image', originalContentUrl: blob.url, previewImageUrl: blob.url }],
       }),
     });
     if (!res.ok) {
