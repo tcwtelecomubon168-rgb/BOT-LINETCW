@@ -31,11 +31,9 @@ const INFO = [
     // "เอส" คำเดียวนับเฉพาะเมื่อพิมพ์มาเดี่ยว ๆ (คำอย่าง เอสจี เอสเอ็มเอส ขึ้นต้นเหมือนกัน)
     name: "S-leasing",
     match: /เอส\s*ลีส|s[\s-]*leasing|^\s*เอส\s*(ค่ะ|คะ|ครับ|จ้า)?\s*$/i,
-    text: `ระบบจะส่งการ์ดชำระให้ลูกค้า 2 ช่องทาง
-1. SMS เบอร์ที่ลูกค้าลงทะเบียน
-2. Line OA ของ S-leasing`,
+    text: VIEW,
     url: "https://sphone.sleasing.co.th/qr-payment",
-    button: "เปิด Line OA S-leasing",
+    button: CHECK_BUTTON,
   },
 ];
 
