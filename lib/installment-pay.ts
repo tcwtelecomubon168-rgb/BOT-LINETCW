@@ -34,7 +34,7 @@ const INFO = [
     text: `ระบบจะส่งการ์ดชำระให้ลูกค้า 2 ช่องทาง
 1. SMS เบอร์ที่ลูกค้าลงทะเบียน
 2. Line OA ของ S-leasing`,
-    url: "https://page.line.me/069uhclc",
+    url: "https://sphone.sleasing.co.th/qr-payment",
     button: "เปิด Line OA S-leasing",
   },
 ];
